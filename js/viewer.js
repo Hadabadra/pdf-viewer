@@ -661,7 +661,7 @@
         const page = await V.doc.pdf.getPage(n);
         if (gen !== V.gen || V.rendered.get(n) !== entry) return;
         const viewport = page.getViewport({ scale: V.scale, rotation: (page.rotate + V.rotation) % 360 });
-        const q = Math.max(1, Math.min(dpr, Math.sqrt(24e6 / (viewport.width * viewport.height))));
+        const q = Math.max(0.05, Math.min(dpr, Math.sqrt(24e6 / (viewport.width * viewport.height))));   // 6.3.0 (#98 T03): התקרה חלה גם כשצריך להקטין מתחת ל-1
         canvas.width = Math.floor(viewport.width * q);
         canvas.height = Math.floor(viewport.height * q);
         if (!stale.length) d.insertBefore(canvas, d.firstChild);

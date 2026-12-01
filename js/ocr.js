@@ -44,7 +44,9 @@
   O.getLanguages = () => idb('readonly', (s) => s.getAll()).then((r) => r || [], () => []);
   O.addLanguage = (code, b64) => idb('readwrite', (s) => s.put({ code, b64 }));
   O.removeLanguage = (code) => idb('readwrite', (s) => s.delete(code));
+  let workerGen = 0;   // 6.3.0 (#98 T07): דור אתחול
   O.resetWorker = async function () {
+    workerGen++;
     for (const k of Object.keys(workers)) { try { await workers[k].terminate(); } catch (e) { /* כבר נסגר */ } delete workers[k]; }
     for (const k of Object.keys(workerPromises)) delete workerPromises[k];
   };
@@ -194,7 +196,9 @@
       const bytes = new Uint8Array(bin.length);
       for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
       const blobUrl = URL.createObjectURL(new Blob([assetsJs, bytes.buffer], { type: 'text/javascript' }));
-      const w = await Tesseract.createWorker(codes.join('+'), 1, {
+      const gen0 = workerGen;
+      let w;
+      try { w = await Tesseract.createWorker(codes.join('+'), 1, {
         workerPath: blobUrl,
         workerBlobURL: false,
         corePath: './vendor/tesseract-core-simd-lstm.wasm.js',
@@ -202,7 +206,9 @@
         gzip: false,
         cacheMethod: 'none',   // בלי מטמון IndexedDB של Tesseract.js: הוא נשמר לפי שם הקובץ (heb_rashi...) ושימש מודל ישן מגרסאות קודמות במקום המודל שבתוסף
         logger: (m) => { if (progressHook && m.status === 'recognizing text' && typeof m.progress === 'number') progressHook(m.progress); },
-      });
+      }); } finally { URL.revokeObjectURL(blobUrl); }   // 6.3.0 (#98 T07): ה-worker כבר טעון — כתובת ה-Blob לא נחוצה
+      // worker שסיים להיטען אחרי resetWorker — נסגר ולא נכנס למפה
+      if (gen0 !== workerGen) { try { await w.terminate(); } catch (e) { /* */ } throw new Error('OCR worker reset'); }
       workers[tag] = w;
       return w;
     })();

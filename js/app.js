@@ -113,7 +113,11 @@
   $('btn-zoom-in').addEventListener('click', () => V.zoomBy(1));
   $('btn-zoom-out').addEventListener('click', () => V.zoomBy(-1));
   $('btn-find').addEventListener('click', () => PV.find.open());
+  // 6.3.0 (#99): לחיצה על כפתור הזיהוי פותחת את התפריט במצב זיהוי; כפתור החילוץ — במצב חילוץ
+  let pvExtractOpen = false;
+  $('btn-ocr-menu').addEventListener('click', () => { setOcrMode(pvExtractOpen ? 'extract' : 'ocr', true); pvExtractOpen = false; }, true);
   PV.bindPopover($('btn-ocr-menu'), $('ocr-menu'));
+  $('btn-extract-menu').addEventListener('click', (e) => { e.stopPropagation(); pvExtractOpen = true; $('btn-ocr-menu').click(); });
   PV.bindPopover($('btn-more'), $('more-menu'));
   $('btn-textpanel').addEventListener('click', () => {
     const tp = $('textpanel');
