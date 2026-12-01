@@ -834,3 +834,6 @@ body.toolbar-hidden .tb-toggle svg { transform: rotate(180deg); }
 .color-picker-field input:focus { outline: none; border-color: var(--color-primary); }
 /* 6.1.0: כפתורי מודל כתב היד בשורת ההגדרות */
 .row-actions { display: flex; gap: 0.5em; flex-wrap: wrap; }
+
+/* 6.3.0 (#99): חילוץ וזיהוי בשני כפתורים נפרדים בסרגל — הבורר בתוך התפריט מיותר */
+#ocr-mode { display: none; }

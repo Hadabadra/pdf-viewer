@@ -133,7 +133,9 @@
     ready = (async () => {
       const a = await loadAssets(stage);
       stage(PV.t('מאתחל מנוע כתב יד...'));
-      worker = new Worker(URL.createObjectURL(new Blob([a.code], { type: 'text/javascript' })));
+      const wUrl = URL.createObjectURL(new Blob([a.code], { type: 'text/javascript' }));
+      worker = new Worker(wUrl);
+      setTimeout(() => URL.revokeObjectURL(wUrl), 0);   // 6.3.0 (#98 T07): ה-Worker כבר קרא את הכתובת
       worker.onmessage = (e) => {
         const m = e.data, p = pending.get(m.id);
         if (!p) return;

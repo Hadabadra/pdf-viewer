@@ -57,7 +57,9 @@
       <div class="tb-group">
         <button class="tb-btn" id="btn-find" title="חיפוש במסמך (Ctrl+Shift+F)" disabled><i data-icon="s_search"></i></button>
         <span class="anchor">
-          <button class="tb-btn" id="btn-ocr-menu" title="חילוץ טקסט ו-OCR"><i data-icon="s_scan_text"></i></button>
+          <!-- 6.3.0 (#99): חילוץ וזיהוי בשני כפתורים נפרדים — אותו תפריט, כל כפתור פותח אותו במצב שלו -->
+          <button class="tb-btn" id="btn-extract-menu" title="חילוץ הטקסט המוטבע בקובץ (בלי OCR)"><i data-icon="document_text"></i></button>
+          <button class="tb-btn" id="btn-ocr-menu" title="זיהוי טקסט (OCR)"><i data-icon="s_scan_text"></i></button>
           <div class="popover" id="ocr-menu">
           <div class="seg" id="ocr-mode" role="tablist">
             <button class="seg-btn" data-mode="extract" role="tab"><i data-icon="document_text"></i><span>חילוץ</span></button>
