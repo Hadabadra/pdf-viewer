@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "com.chadbedera.pdfviewer",
   "name": "צופה PDF+OCR",
-  "version": "6.3.0",
+  "version": "6.3.1",
   "description": "צופה PDF, תמונות ומסמכים בעיצוב אוצריא: חיפוש, תוכן עניינים, OCR בעברית, התיקיות שלי בחיפוש הספרייה ופתיחת ספרי PDF בעמוד הנוכחי.",
   "author": "חד בדרא, arye000001-boop",
   "homepage": "https://github.com/Hadabadra/pdf-viewer",
@@ -16,8 +16,7 @@
     "enabled": true,
     "allowlist": [
       "127.0.0.1",
-      "localhost",
-      "https://raw.githubusercontent.com/Hadabadra/pdf-viewer/mishkefet-model/mishkefet-v1.bin"
+      "localhost"
     ]
   },
   "permissions": [
@@ -35,8 +34,7 @@
     "app.open_url",
     "network.localhost",
     "events.subscribe:settings.changed",
-    "events.subscribe:plugin.permissions_changed",
-    "network.access"
+    "events.subscribe:plugin.permissions_changed"
   ],
   "contributes": {
     "toolTab": {
