@@ -16,3 +16,7 @@
 ## היה חסר (נפתר ב-01:00)
 * הפרסום הראשון נכשל: נדרש לפחות צילום מסך דרך הקלט screenshots של Otzaria/otzaria-plugin-validator@v1 ב-.github/workflows/publish.yml. יש לבדוק בתיעוד הפעולה את פורמט הקלט, להוסיף צילום (למשל מסך "טעינת תיקייה") ל-docs/screenshots/, לעדכן את ה-workflow ולדחוף ל-main.
 * אחרי הצלחה ייווצר GitHub Release v4.0.1 עם קובץ ה-.otzplugin.
+
+## בקשות פיצ׳ר פתוחות
+
+* עריכת PDF (הוספת טקסט, מחיקה וסידור עמודים) — בקשה מ-[#102](https://github.com/Hadabadra/pdf-viewer/issues/102). טרם נבדקה היתכנות.
