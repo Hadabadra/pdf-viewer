@@ -17,6 +17,8 @@
 cd docs/tests && npm i jsdom && node smoke.js
 ```
 
+בדיקות רגרסיה לביצועים (#98): `node perf-batch1.js` (באותה תיקייה).
+
 ## פיתוח ואריזה
 
 ```

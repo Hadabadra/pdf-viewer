@@ -819,7 +819,7 @@
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       const rtask = page.render({ canvasContext: ctx, viewport });
       if (opts && opts.hold) opts.hold.task = rtask;   // 5.19.0: מאפשר לבטל ממוזער באמצע (ראו cancelUnfinished)
-      await rtask.promise;
+      try { await rtask.promise; } catch (e) { canvas.width = 0; canvas.height = 0; throw e; }   // #98 T08: רינדור שבוטל לא משאיר קנבס מלא
     } else if (D.kind === 'images') {
       const src = D.images[n - 1];
       const swap = rotation % 180 !== 0;
