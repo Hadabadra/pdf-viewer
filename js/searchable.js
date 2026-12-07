@@ -132,11 +132,13 @@
     catch (e) {
       throw new Error(/encrypt/i.test(String(e && e.message)) ? PV.t('המסמך מוצפן או מוגן בסיסמה') : PV.t('לא ניתן לקרוא את ה-PDF: {e}', { e: PV.errMsg(e) }));
     }
-    const js = await pdfjsLib.getDocument({
+    const jsTask = pdfjsLib.getDocument({
       data: new Uint8Array(bytes), isEvalSupported: false, enableXfa: false,
       standardFontDataUrl: new URL('vendor/standard_fonts/', document.baseURI).href,
       cMapUrl: new URL('vendor/cmaps/', document.baseURI).href, cMapPacked: true, useSystemFonts: false, disableFontFace: true,
-    }).promise;
+    });
+    let js;
+    try { js = await jsTask.promise; } catch (e) { try { jsTask.destroy(); } catch (x) { /* */ } throw e; }
     const st = newStats();
     st.pages = doc.getPageCount();
     let fontRef = null;
@@ -168,7 +170,7 @@
         const r = PT.applyLayer(L, doc, page, fontRef, user, { replace: o.replace });
         st.done++; st.words += r.words; if (r.removedBlocks) st.replaced++;
       }
-    } finally { try { js.destroy(); } catch (e) { /* */ } }
+    } finally { try { Promise.resolve(jsTask.destroy()).catch(() => {}); } catch (e) { /* */ } }
     if (!st.done) return { bytes: null, stats: st };
     return { bytes: await doc.save(), stats: st };
   };

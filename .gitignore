@@ -8,3 +8,6 @@ dist/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# תלויות הבדיקות (docs/tests): npm ci
+node_modules/

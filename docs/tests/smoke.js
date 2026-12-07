@@ -1,7 +1,7 @@
 /*
- * בדיקות עשן לתוסף "ספריית PDF+OCR" (jsdom + Otzaria מדומה). לא נארז לתוסף (docs/ ב-.otzignore).
- * הרצה:  cd docs/tests && npm i jsdom && node smoke.js
- * בודק חיווט וזרימות בלבד. לא מרנדר PDF ולא מריץ OCR; אין בו תחליף לבדיקה באוצריא אמיתית.
+ * בדיקות עשן לתוסף "צופה PDF+OCR" (jsdom + אוצריא מדומה + PDF מדומה). לא נארז לתוסף (docs/ ב-.otzignore).
+ * הרצה:  cd docs/tests && npm ci && npm test   (או: node smoke.js)
+ * בודק חוזים: מניפסט, חיווט הממשק, ספק הספרים, פתיחה מאוצריא, לשוניות. לא מרנדר PDF אמיתי ולא מריץ OCR.
  */
 const fs = require('fs');
 const path = require('path');
@@ -9,48 +9,61 @@ const assert = require('assert');
 const { JSDOM, VirtualConsole } = require('jsdom');
 
 const root = path.resolve(__dirname, '..', '..');
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const results = [];
-function check(name, fn) {
-  try { fn(); results.push([true, name]); } catch (e) { results.push([false, name + ' — ' + e.message]); }
+async function check(name, fn) {
+  try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name + ' — ' + (e && e.message)]); }
 }
 
-// ── בדיקות סטטיות ──
+// ── חוזים סטטיים ──
 const manifest = JSON.parse(fs.readFileSync(path.join(root, 'manifest.json'), 'utf8'));
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-check('manifest: שם, מחבר וגרסה', () => {
-  assert.strictEqual(manifest.name, 'ספריית PDF+OCR');
-  assert.strictEqual(manifest.author, 'חד בדרא ומעמע');
-  assert.strictEqual(manifest.version, '4.0.0');
-  assert.strictEqual(manifest.id, 'com.chadbedera.pdfocrlibrary');
-});
-check('manifest: הרשאות לכל התרומות', () => {
-  const need = ['reader.context_menu', 'reader.toolbar', 'reader.open', 'library.content.read', 'library.books.provide', 'app.startup_contributions', 'app.shortcuts', 'network.localhost', 'fs.user_files.read', 'fs.user_files.write'];
-  need.forEach((p) => assert(manifest.permissions.includes(p), 'חסרה ' + p));
-});
-check('manifest: מפתחות when.storage תואמים למתגי ההגדרות', () => {
-  const st = manifest.contributes.startup;
-  const keys = [...st.toolbarItems, ...st.libraryBooks].map((x) => x.when.storage.key).sort();
-  assert.deepStrictEqual(keys, ['showInLibrary', 'tbExtract', 'tbOpen']);
-  ['set-showlib', 'set-tbopen', 'set-tbextract'].forEach((id) => assert(html.includes('id="' + id + '"'), id));
-});
-check('סרגל כלי הקורא נפרד משורת הלשוניות', () => {
-  const dom = new JSDOM(html);
-  const bar = dom.window.document.getElementById('viewer-toolbar');
-  assert(bar && !bar.closest('#tabbar'), 'viewer-toolbar בתוך tabbar');
-  assert(dom.window.document.querySelector('#viewer #viewer-toolbar'), 'סרגל הכלים לא בתוך הצופה');
-});
-check('ממשק: אין את המילה PDF מחוץ לשם התוסף', () => {
-  const dom = new JSDOM(html);
-  const doc = dom.window.document;
-  doc.querySelectorAll('script,style').forEach((n) => n.remove());
-  const txt = [doc.body.textContent].concat([...doc.querySelectorAll('[title],[aria-label],[placeholder]')].map((n) => (n.title || '') + ' ' + (n.getAttribute('aria-label') || '') + ' ' + (n.getAttribute('placeholder') || ''))).join(' ');
-  const hits = (txt.replace(/ספריית PDF\+OCR/g, '').match(/PDF/g) || []);
-  assert.strictEqual(hits.length, 0, 'נמצאו ' + hits.length + ' הופעות');
-});
+const changelog = fs.readFileSync(path.join(root, 'CHANGELOG.md'), 'utf8');
+const jsFiles = fs.readdirSync(path.join(root, 'js')).filter((f) => f.endsWith('.js'));
 
-// ── Otzaria מדומה ──
-const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-async function boot(initStore, idx) {
+function staticChecks() {
+  check('מניפסט: מזהה ושם התוסף', () => {
+    assert.strictEqual(manifest.id, 'com.chadbedera.pdfviewer');
+    assert.strictEqual(manifest.name, 'צופה PDF+OCR');
+  });
+  check('מניפסט: הגרסה זהה לגרסה העליונה ב-CHANGELOG', () => {
+    const top = (changelog.match(/^##\s+(\d+\.\d+\.\d+)/m) || [])[1];
+    assert.strictEqual(manifest.version, top, 'manifest ' + manifest.version + ' / CHANGELOG ' + top);
+  });
+  check('מניפסט: לכל סוג תרומה יש את ההרשאה שלו', () => {
+    const st = manifest.contributes.startup;
+    const need = { toolbarItems: 'reader.toolbar', contextMenuItems: 'reader.context_menu', shortcuts: 'app.shortcuts', libraryBooks: 'library.books.provide' };
+    assert(manifest.permissions.includes('app.startup_contributions'), 'חסרה app.startup_contributions');
+    Object.keys(st).forEach((k) => { if (need[k]) assert(manifest.permissions.includes(need[k]), 'חסרה ' + need[k] + ' עבור ' + k); });
+  });
+  check('מניפסט: בלי הרשאת רשת כללית (התוסף עובד בלי אינטרנט)', () => {
+    assert(!manifest.permissions.includes('network.access'));
+  });
+  check('מניפסט: מפתחות when.storage תואמים למתגי ההגדרות', () => {
+    const st = manifest.contributes.startup;
+    const keys = [].concat(...Object.values(st)).filter((x) => x.when && x.when.storage).map((x) => x.when.storage.key).sort();
+    assert.deepStrictEqual(keys, ['showInLibrary', 'tbExtract', 'tbOpen']);
+    ['set-library', 'set-tb-open', 'set-tb-extract'].forEach((id) => assert(html.includes('id="' + id + '"'), 'חסר #' + id));
+  });
+  check('ממשק: כל רכיב שהקוד מחפש לפי מזהה ($(\'…\')) קיים ב-index.html', () => {
+    const ids = new Set([...html.matchAll(/id="([^"]+)"/g)].map((m) => m[1]));
+    const missing = [];
+    jsFiles.forEach((f) => {
+      const src = fs.readFileSync(path.join(root, 'js', f), 'utf8');
+      for (const m of src.matchAll(/\$\('([\w-]+)'\)/g)) if (!ids.has(m[1])) missing.push(f + ':' + m[1]);
+    });
+    assert.deepStrictEqual(missing, []);
+  });
+  check('ממשק: הסקריפטים שב-index.html קיימים', () => {
+    const srcs = [...html.matchAll(/<script[^>]+src="([^"]+)"/g)].map((m) => m[1]).filter((s) => !/^https?:/.test(s));
+    assert(srcs.length > 5, 'מעט מדי סקריפטים: ' + srcs.length);
+    srcs.forEach((s) => assert(fs.existsSync(path.join(root, s.split('?')[0])), 'חסר ' + s));
+  });
+}
+
+// ── אוצריא מדומה ──
+/** tree: { token: { path: [entries] } } — תוכן התיקיות שאוצריא מחזירה. */
+async function boot(initStore, tree) {
   const store = Object.assign({}, initStore), handlers = {}, calls = [], jsErrors = [];
   const stub = {
     on(ev, fn) { handlers[ev] = fn; },
@@ -59,124 +72,161 @@ async function boot(initStore, idx) {
       if (m === 'storage.get') return { success: true, data: store[p.key] === undefined ? null : store[p.key] };
       if (m === 'storage.set') { store[p.key] = p.value; return { success: true, data: {} }; }
       if (m === 'storage.remove') { delete store[p.key]; return { success: true }; }
-      if (m === 'fs.readFile') return idx ? { success: true, data: { content: idx } } : { success: false, error: { code: 'error.not_found', message: '' } };
-      if (m === 'fs.listUserFolder') return { success: true, data: { entries: [{ type: 'file', path: 'ישן.pdf', name: 'ישן.pdf', size: 5 }] } };
-      if (m === 'fs.writeFile') return { success: true, data: {} };
+      if (m === 'fs.readFile') return { success: false, error: { code: 'error.not_found', message: '' } };
+      if (m === 'fs.writeFile' || m === 'fs.deleteEntry') return { success: true, data: {} };
+      if (m === 'fs.listUserFolder') {
+        const t = (tree || {})[p.folderToken];
+        if (!t) return { success: false, error: { code: 'error.not_found', message: '' } };
+        return { success: true, data: { entries: t[p.path || ''] || [] } };
+      }
+      if (m === 'fs.openFolderFile') return { success: true, data: { url: 'blob:folder/' + p.path, name: p.path.split('/').pop(), size: 8 } };
       if (m === 'library.setProviderBooks') return { success: true, data: {} };
-      if (m === 'library.openBookFile') return p.bookUid === 'BAD' ? { success: false, error: { code: 'error.unsupported', message: 'x' } } : { success: true, data: { url: 'blob:fake' } };
-      if (m === 'fs.resolveFileUrl') return { success: true, data: { url: 'blob:tok', name: 'x.pdf' } };
-      if (m === 'reader.getCurrentState') return { success: true, data: { currentType: 'pdf', currentBookUid: 'U9', currentIndex: 7, currentBook: 'ספר ט' } };
+      if (m === 'library.openBookFile') return p.bookUid === 'BAD' ? { success: false, error: { code: 'error.unsupported', message: 'x' } } : { success: true, data: { url: 'blob:book/' + (p.bookUid || p.id), name: 'ספר.pdf' } };
+      if (m === 'fs.resolveFileUrl') return { success: true, data: { url: 'blob:tok/' + p.token, name: 'מהסייר.pdf' } };
+      if (m === 'reader.getCurrentState') return { success: true, data: { currentType: 'pdf', currentBookUid: 'U9', currentIndex: 7, currentBook: 'ספר ט', openTabs: [] } };
       return { success: false, error: { code: 'error.unknown_method', message: '' } };
     }
   };
   const vc = new VirtualConsole();
-  vc.on('jsdomError', (e) => { if (!/structuredClone/.test(String(e.message))) jsErrors.push(String(e.message).slice(0, 160)); });
+  vc.on('jsdomError', (e) => { const msg = String(e.message); if (!/structuredClone|Not implemented|getContext/.test(msg)) jsErrors.push(msg.slice(0, 160)); });
   const dom = await JSDOM.fromFile(path.join(root, 'index.html'), {
     runScripts: 'dangerously', resources: 'usable', pretendToBeVisual: true, virtualConsole: vc,
     beforeParse(w) {
       w.Otzaria = stub;
       w.matchMedia = w.matchMedia || (() => ({ matches: false, addEventListener() {}, addListener() {} }));
       w.HTMLElement.prototype.scrollIntoView = function () {};
+      if (!('innerText' in w.HTMLElement.prototype)) Object.defineProperty(w.HTMLElement.prototype, 'innerText', { get() { return this.textContent; }, set(v) { this.textContent = v; } });
+      w.IntersectionObserver = w.IntersectionObserver || class { observe() {} unobserve() {} disconnect() {} };
+      w.ResizeObserver = w.ResizeObserver || class { observe() {} unobserve() {} disconnect() {} };
+      // כל קובץ "מורד" הוא PDF קטן; pdf.js מוחלף למטה ב-PDF מדומה
+      w.fetch = async () => ({ ok: true, status: 200, headers: { get: () => '8' }, blob: async () => ({ size: 8, type: 'application/pdf', arrayBuffer: async () => new ArrayBuffer(8), text: async () => '' }) });
     }
   });
   await wait(800);
-  await handlers['plugin.boot']({ theme: { mode: 'light', colorScheme: {} } });
-  return { dom, store, handlers, calls, jsErrors };
+  fakePdfJs(dom.window);
+  if (handlers['plugin.boot']) await handlers['plugin.boot']({ theme: { mode: 'light', colorScheme: {} } });
+  await wait(300);
+  return { dom, w: dom.window, d: dom.window.document, store, handlers, calls, jsErrors };
 }
+function fakePdfJs(w) {
+  const page = () => ({ rotate: 0, getViewport: ({ scale }) => ({ width: 400 * (scale || 1), height: 500 * (scale || 1), scale: scale || 1 }), getTextContent: () => Promise.resolve({ items: [] }), render: () => ({ promise: Promise.resolve(), cancel() {} }), cleanup() {} });
+  const pdf = () => ({ numPages: 2, getPage: () => Promise.resolve(page()), getOutline: () => Promise.resolve(null), destroy: () => Promise.resolve() });
+  const real = w.pdfjsLib;
+  w.pdfjsLib = new Proxy(real, { get: (t, k) => (k === 'getDocument' ? () => ({ promise: Promise.resolve(pdf()), destroy: () => Promise.resolve() }) : t[k]) });
+}
+const fileE = (p) => ({ type: 'file', path: p, name: p.split('/').pop(), size: 8 });
+const dirE = (p) => ({ type: 'dir', path: p, name: p.split('/').pop() });
 
 (async () => {
-  // תרחיש א: תיקיות מקוננות, ספק ספרים, ספרי ספרייה, אחרונים, קבצים מתוספים אחרים
+  staticChecks();
+
+  // תרחיש א: שתי תיקיות (אחת עם תת-תיקייה), ספק הספרים, פתיחה מאוצריא, לשוניות
   const A = await boot({
     folders: [
-      { id: 'f1', token: 'T1', name: 'ספרים', path: 'C:\\x', scannedAt: 1, count: 2 },
-      { id: 'f2', token: 'T2', name: 'a', path: 'c:/X/a/', scannedAt: 1, count: 1 },       // מקוננת בתוך f1
-      { id: 'f3', token: 'T3', name: 'other', path: 'D:\\y', scannedAt: 1, count: 1 }
+      { id: 'f1', folderToken: 'T1', name: 'ספרים', path: 'C:\\x' },
+      { id: 'f3', folderToken: 'T3', name: 'other', path: 'D:\\y' }
     ],
-    settings: { restoreLast: false }
-  }, JSON.stringify({ v: 2, files: { f1: [['a/שולחן ערוך.pdf', 100, null], ['ב.pdf', 50, null]], f2: [['שולחן ערוך.pdf', 100, null]], f3: [['שולחן ערוך.pdf', 100, null]] } }));
-  await wait(2300);
-  const { store, handlers, calls } = A;
+    settings: { restoreTabs: false }
+  }, {
+    T1: { '': [dirE('a'), fileE('ב.pdf'), fileE('הערות.txt')], a: [fileE('a/שולחן ערוך.pdf')] },
+    T3: { '': [fileE('שולחן ערוך.pdf')] }
+  });
+  await wait(2800);   // הסנכרון לספרייה מתחיל 2.5 שניות אחרי העלייה
+  const { d, w, store, handlers, calls } = A;
+  const tabs = () => [...d.querySelectorAll('#tabs .tab')];
+
   const sp = calls.filter((c) => c[0] === 'library.setProviderBooks');
-  check('ספק: סנכרון אחד, בלי כפילות בתיקיות מקוננות, ועם קובץ באותו שם בתיקייה לא קשורה', () => {
-    assert.strictEqual(sp.length, 1);
+  await check('ספק: סנכרון אחד עם כל קובצי ה-PDF (בלי קבצי טקסט) ועם נתיב הקטגוריה', () => {
+    assert.strictEqual(sp.length, 1, 'סנכרונים: ' + sp.length);
     const b = sp[0][1].books;
     assert.strictEqual(sp[0][1].provider, 'pdfocr');
-    assert.strictEqual(b.length, 3, 'צפוי 3, התקבלו ' + b.length);
+    assert.deepStrictEqual(Array.from(b, (x) => x.title).sort(), ['ב', 'שולחן ערוך', 'שולחן ערוך']);
     assert(b.some((x) => x.categoryPath === '/other'));
+    assert(b.some((x) => x.categoryPath === '/ספרים/a'));
   });
-  check('ספק: מזהים יציבים נשמרו ב-libmap2', () => { assert.strictEqual(Object.keys(store.libmap2.items).length, 3); });
-
-  await handlers['library.providerBook.openRequested']({ provider: 'pdfocr', id: 2, title: 'שולחן ערוך' });
-  await wait(300);
-  check('פתיחה מחיפוש הספרייה נרשמת באחרונים', () => { assert(store.recentFiles && store.recentFiles[0] === 'f1:a/שולחן ערוך.pdf'); });
-
-  await handlers['plugin.page_opened']({ param: { bookUid: 'U1', name: 'ספר א', page: 3 } });
-  await wait(300);
-  check('ספר ספרייה נשמר (libBooks) ונכנס לאחרונים', () => {
-    assert(store.libBooks.some((b) => b.key === 'b:U1'));
-    assert.strictEqual(store.recentFiles[0], 'b:U1');
+  await check('ספק: מזהים יציבים נשמרו ב-libmap', () => { assert.strictEqual(Object.keys(store.libmap.items).length, 3); });
+  await check('סריקה משותפת: כל תיקייה נקראה פעם אחת לעץ, למדד ולספרייה (#98 T29)', () => {
+    const seen = {};
+    calls.filter((c) => c[0] === 'fs.listUserFolder').forEach((c) => { const k = c[1].folderToken + '|' + c[1].path; seen[k] = (seen[k] || 0) + 1; });
+    assert.deepStrictEqual(seen, { 'T1|': 1, 'T1|a': 1, 'T3|': 1 });
   });
+
+  const book = Object.values(store.libmap.items).find((x) => x.path === 'a/שולחן ערוך.pdf');
+  await handlers['library.providerBook.openRequested']({ provider: 'pdfocr', id: book.id, title: 'שולחן ערוך' });
+  await wait(300);
+  await check('פתיחה מחיפוש הספרייה פותחת את הקובץ ונרשמת באחרונים', () => {
+    assert(calls.some((c) => c[0] === 'fs.openFolderFile' && c[1].path === 'a/שולחן ערוך.pdf'));
+    assert.strictEqual(store.recents[0].key, 'f:T1:a/שולחן ערוך.pdf');
+    assert.strictEqual(tabs().length, 1);
+    assert(w.PV.viewer.doc && w.PV.viewer.doc.kind === 'pdf');
+  });
+
+  await handlers['plugin.page_opened']({ param: { bookUid: 'U1', name: 'ספר א', page: 2 } });
+  await wait(300);
+  await check('ספר מהספרייה נפתח בלשונית חדשה ונרשם באחרונים', () => {
+    assert.strictEqual(store.recents[0].key, 'b:U1');
+    assert.strictEqual(tabs().length, 2);
+    assert(tabs()[1].classList.contains('active'));
+  });
+  const recentsBefore = store.recents.length;
   await handlers['plugin.page_opened']({ param: { bookUid: 'BAD', name: 'טקסט' } });
   await wait(300);
-  check('ספר בלי קובץ מקומי לא נשמר ולא נשאר באחרונים', () => {
-    assert(!store.libBooks.some((b) => b.key === 'b:BAD'));
-    assert(!store.recentFiles.includes('b:BAD'));
+  await check('ספר בלי קובץ מקומי לא נפתח ולא נרשם באחרונים', () => {
+    assert(!store.recents.some((r) => r.key === 'b:BAD'));
+    assert.strictEqual(store.recents.length, recentsBefore);
+    assert.strictEqual(tabs().length, 2);
   });
   await handlers['plugin.page_opened']({ param: { token: 'TK1', name: 'מהסייר.pdf' } });
   await wait(300);
-  check('קובץ זמני מתוסף אחר (token) לא נשמר באחרונים ולא ב-libBooks', () => {
-    assert(!store.recentFiles.includes('t:TK1'));
-    assert(!store.libBooks.some((b) => b.key === 't:TK1'));
+  await check('קובץ מתוסף אחר (token) נפתח דרך fs.resolveFileUrl', () => {
     assert(calls.some((c) => c[0] === 'fs.resolveFileUrl' && c[1].token === 'TK1'));
+    assert.strictEqual(tabs().length, 3);
   });
   await handlers['app.command']({ command: 'openCurrentPdf' });
   await wait(300);
-  check('קיצור Ctrl+Alt+O פותח את ספר הקורא הנוכחי', () => { assert(store.libBooks.some((b) => b.key === 'b:U9')); });
-  // לחיצה על ספר ברשימת הספרייה: לשונית חדשה + מעבר אליה; Ctrl+לחיצה: בלשונית הנוכחית
+  await check('קיצור Ctrl+Alt+O פותח את ספר הקורא הנוכחי', () => {
+    assert(calls.some((c) => c[0] === 'library.openBookFile' && c[1].bookUid === 'U9'));
+  });
+
+  // חיפוש בתיקיות: לחיצה על תוצאה פותחת לשונית; לחיצה חוזרת עוברת ללשונית הקיימת
   {
-    const d = A.dom.window.document, W = A.dom.window;
-    const tabs = () => [...d.querySelectorAll('#tabs .tab')];
-    const rows = () => [...d.querySelectorAll('#lib-list [data-kind="file"]')];
-    const click = (row, extra) => row.dispatchEvent(new W.MouseEvent('click', Object.assign({ bubbles: true }, extra || {})));
-    const q = d.getElementById('search'); q.value = 'שולחן'; q.dispatchEvent(new W.Event('input', { bubbles: true })); await wait(300);
+    const q = d.getElementById('folders-search');
+    q.value = 'ב'; q.dispatchEvent(new w.Event('input', { bubbles: true }));
+    await wait(600);
+    const rows = () => [...d.querySelectorAll('#folder-results .list-item')];
+    await check('חיפוש בתיקיות מוצא את הקובץ', () => assert(rows().some((r) => /ב\.pdf|^ב$/.test(r.querySelector('.li-title').title)), 'שורות: ' + rows().length));
+    const row = rows().find((r) => r.querySelector('.li-title').title === 'ב.pdf');
     const before = tabs().length;
-    check('ספרייה: יש שורות קבצים לבדיקה', () => assert(rows().length >= 2, 'שורות: ' + rows().length));
-    const r = rows();
-    click(r[2]); await wait(300);
-    const afterA = tabs().length;
-    check('לחיצה על ספר ברשימה פותחת לשונית חדשה ועוברת אליה', () => {
-      assert.strictEqual(afterA, before + 1, 'לשוניות לפני ' + before + ' אחרי ' + afterA);
-      assert(tabs()[tabs().length - 1].classList.contains('active'), 'הלשונית החדשה לא פעילה');
+    if (row) { row.click(); await wait(300); }
+    await check('לחיצה על תוצאה פותחת לשונית חדשה ועוברת אליה', () => {
+      assert.strictEqual(tabs().length, before + 1);
+      assert(tabs()[tabs().length - 1].classList.contains('active'));
     });
-    click(r[2]); await wait(200);
-    check('לחיצה חוזרת על אותו ספר עוברת ללשונית הקיימת (בלי כפילות)', () => assert.strictEqual(tabs().length, afterA));
-    click(r[1], { ctrlKey: true }); await wait(300);
-    check('Ctrl+לחיצה פותחת בלשונית הנוכחית', () => assert.strictEqual(tabs().length, afterA));
-    // סגירה אוטומטית של סרגל הצד בפתיחת ספר (ברירת מחדל), ופתיחה מחדש בכפתור הספרייה
-    const ws = d.getElementById('workspace'), libBtn = d.getElementById('btn-library');
-    check('פתיחת ספר סוגרת את סרגל הצד אוטומטית', () => assert(ws.classList.contains('lib-collapsed'), 'הסרגל נשאר פתוח'));
-    check('הסגירה האוטומטית לא נשמרת בהגדרות', () => assert(!A.store.settings || !A.store.settings.libClosed));
-    libBtn.click(); await wait(100);
-    check('כפתור הספרייה פותח את הסרגל אחרי סגירה אוטומטית', () => assert(!ws.classList.contains('lib-collapsed')));
-    // כיבוי ההגדרה: הסרגל נשאר פתוח
-    d.getElementById('btn-settings').click(); await wait(150);
-    d.getElementById('set-libautoclose').click(); await wait(150);
-    click(r[0]); await wait(200);
-    check('עם ההגדרה כבויה הסרגל נשאר פתוח', () => {
-      assert.strictEqual(A.store.settings.libAutoClose, false);
-      assert(!ws.classList.contains('lib-collapsed'));
+    if (row) { tabs()[0].click(); await wait(150); row.click(); await wait(300); }
+    await check('לחיצה חוזרת על אותו קובץ עוברת ללשונית הקיימת', () => {
+      assert.strictEqual(tabs().length, before + 1);
+      assert(tabs()[tabs().length - 1].classList.contains('active'));
     });
   }
-  check('אין שגיאות JS לא צפויות (תרחיש א)', () => assert.deepStrictEqual(A.jsErrors, []));
+  // סגירת לשונית
+  {
+    const n = tabs().length;
+    tabs()[n - 1].querySelector('.tab-close').click(); await wait(200);
+    await check('סגירת לשונית מסירה אותה ומפעילה לשונית אחרת', () => {
+      assert.strictEqual(tabs().length, n - 1);
+      assert.strictEqual(tabs().filter((t) => t.classList.contains('active')).length, 1);
+    });
+  }
+  await check('אין שגיאות JS לא צפויות (תרחיש א)', () => assert.deepStrictEqual(A.jsErrors, []));
 
-  // תרחיש ב: מיגרציה מהצופה 3.2.0 (פורמט ישן של התיקיות, בלי אינדקס)
-  const B = await boot({ folders: [{ folderToken: 'OLD1', name: 'ישן', path: 'C:\\old' }] }, null);
-  await wait(1500);
-  check('מיגרציה: תיקיות בפורמט הישן הומרו ונסרקו מחדש', () => {
-    assert(Array.isArray(B.store.folders) && B.store.folders[0].token === 'OLD1' && B.store.folders[0].id, 'לא הומר');
+  // תרחיש ב: מיגרציה מהפורמט הישן של התיקיות (folderToken בלי id)
+  const B = await boot({ folders: [{ folderToken: 'OLD1', name: 'ישן', path: 'C:\\old' }] }, { OLD1: { '': [fileE('ישן.pdf')] } });
+  await wait(600);
+  await check('תיקייה בפורמט הישן נטענת ונסרקת', () => {
     assert(B.calls.some((c) => c[0] === 'fs.listUserFolder' && c[1].folderToken === 'OLD1'), 'לא נסרקה');
+    assert(B.d.querySelector('#folders .tree-row'), 'התיקייה לא מוצגת בעץ');
   });
-  check('אין שגיאות JS לא צפויות (תרחיש ב)', () => assert.deepStrictEqual(B.jsErrors, []));
+  await check('אין שגיאות JS לא צפויות (תרחיש ב)', () => assert.deepStrictEqual(B.jsErrors, []));
 
   let fail = 0;
   results.forEach(([ok, n]) => { if (!ok) fail++; console.log((ok ? 'עבר   ' : 'נכשל  ') + n); });
