@@ -275,12 +275,14 @@
     $('welcome').hidden = true;
 
     if (kind === 'pdf') {
+      const doc = V.doc;
       V.count = pdf.numPages;
       const first = await pdf.getPage(1);
+      // #98 T05: מסמך אחר נפתח בזמן ההמתנה — לא לדרוס את מידותיו במידות של המסמך הזה
+      if (gen !== V.gen || V.doc !== doc) return;
       const vp = first.getViewport({ scale: 1 });
       const base = { w: vp.width, h: vp.height, rotate: 0 };
       V.pageBox = Array.from({ length: V.count }, () => Object.assign({}, base));
-      if (gen !== V.gen) return;
     } else if (kind === 'images') {
       V.doc.images = data;
       V.count = data.length;
@@ -306,7 +308,7 @@
 
   // מידות מדויקות לכל עמוד (עמודים בגדלים שונים) — ברקע, בלי לעכב את הפתיחה
   async function measurePagesInBackground(gen) {
-    const doc = V.doc, pdf = doc && doc.pdf;
+    const doc = V.doc, pdf = doc && doc.pdf, boxes = V.pageBox;
     if (!pdf) return;
     let changed = false;
     for (let n = 1; n <= V.count; n++) {
@@ -315,10 +317,11 @@
       if (V.doc !== doc) return;
       try {
         const p = await pdf.getPage(n);
+        if (V.doc !== doc || V.pageBox !== boxes) return;   // #98 T05: בדיקה גם אחרי ה-await, לפני הכתיבה
         const vp = p.getViewport({ scale: 1 });
-        const b = V.pageBox[n - 1];
+        const b = boxes[n - 1];
         if (Math.abs(b.w - vp.width) > 0.5 || Math.abs(b.h - vp.height) > 0.5) {
-          V.pageBox[n - 1] = { w: vp.width, h: vp.height, rotate: 0 };
+          boxes[n - 1] = { w: vp.width, h: vp.height, rotate: 0 };
           changed = true;
         }
       } catch (e) { /* עמוד פגום — נשאר במידות ברירת המחדל */ }
@@ -705,9 +708,25 @@
     ctx.restore();
   }
 
+  // #98 T05: הטקסט נכתב למטמון של המסמך שביקש אותו (לא ל-V.textContent של מי שמוצג בסיום), ובקשות מקבילות לאותו עמוד חולקות קריאה אחת
+  const textPending = new WeakMap();   // מטמון של מסמך -> Map(עמוד -> Promise)
+  function loadTextContent(cache, n, getPage) {
+    const hit = cache.get(n);
+    if (hit) return Promise.resolve(hit);
+    let pend = textPending.get(cache);
+    if (!pend) { pend = new Map(); textPending.set(cache, pend); }
+    let p = pend.get(n);
+    if (!p) {
+      p = Promise.resolve().then(getPage).then((pg) => pg.getTextContent())
+        .then((tc) => { cache.set(n, tc); return tc; })
+        .finally(() => { pend.delete(n); });
+      pend.set(n, p);
+    }
+    return p;
+  }
+
   async function renderTextLayer(n, page, viewport, d, gen, entry) {
-    let tc = V.textContent.get(n);
-    if (!tc) { tc = await page.getTextContent(); V.textContent.set(n, tc); }
+    const tc = await loadTextContent(V.textContent, n, () => page);
     if (gen !== V.gen || V.rendered.get(n) !== entry || !tc.items.length) return;
     const layer = document.createElement('div');
     layer.className = 'textLayer';
@@ -759,9 +778,7 @@
     const D = doc || V.doc;
     if (!D || D.kind !== 'pdf') return null;
     if (D !== V.doc) { const p = await D.pdf.getPage(n); return p.getTextContent(); } // מסמך שאינו מוצג כרגע (ריצת OCR ברקע)
-    let tc = V.textContent.get(n);
-    if (!tc) { const p = await D.pdf.getPage(n); tc = await p.getTextContent(); V.textContent.set(n, tc); }
-    return tc;
+    return loadTextContent(V.textContent, n, () => D.pdf.getPage(n));
   };
   V.getPageText = async function (n, doc) {
     const tc = await V.getPageTextContent(n, doc);
@@ -790,6 +807,7 @@
     const canvas = document.createElement('canvas');
     if (D.kind === 'pdf') {
       const page = await D.pdf.getPage(n);
+      if (opts && opts.hold && opts.hold.cancelled) throw new Error('cancelled');
       const rot = (page.rotate + rotation) % 360;
       const v1 = page.getViewport({ scale: 1, rotation: rot });
       scale = Math.min(scale, 9000 / Math.max(v1.width, v1.height));   // תקרה: צלע עד 9000 פיקסלים (כמו בשכבת הטקסט)

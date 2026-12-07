@@ -400,33 +400,62 @@
   function atPageEdge() { return V.zoomMode === 'fit-page'; }
 
   // ── הדפסת המסמך (עמודים כתמונות) ──────────────────────────────────────
+  // #98 T09: תמונות ההדפסה הן Blob (לא data URL) ומשתחררות מיד אחרי ההדפסה, בביטול, בשגיאה ובהחלפת מסמך
+  let printUrls = [];
+  function clearPrintRoot() {
+    const root = $('print-root');
+    if (root.classList.contains('pages-print')) { root.innerHTML = ''; root.className = 'print-root'; }
+    printUrls.forEach((u) => { try { URL.revokeObjectURL(u); } catch (e) { /* */ } });
+    printUrls = [];
+  }
+  PV.clearPrintRoot = clearPrintRoot;
+  window.addEventListener('afterprint', clearPrintRoot);
+  function canvasToSrc(c) {
+    if (!c.toBlob || !window.URL || !URL.createObjectURL) return Promise.resolve(c.toDataURL('image/jpeg', 0.9));
+    return new Promise((resolve) => c.toBlob((b) => {
+      if (!b) { resolve(c.toDataURL('image/jpeg', 0.9)); return; }
+      const u = URL.createObjectURL(b);
+      printUrls.push(u);
+      resolve(u);
+    }, 'image/jpeg', 0.9));
+  }
   async function printPages() {
     if (!V.isPaged()) return;
+    const doc = V.doc, rotation = V.rotation, name = doc.name || 'PDF';   // נתפסים בתחילה: מעבר לשונית באמצע לא מערבב מסמכים
     const total = Math.min(V.count, 400);
     let cancelled = false;
+    clearPrintRoot();
     PV.progress.show(PV.t('מכין להדפסה…'), () => { cancelled = true; });
     const root = $('print-root');
-    root.innerHTML = '';
     root.className = 'print-root pages-print';
     try {
       for (let n = 1; n <= total && !cancelled; n++) {
         PV.progress.update(PV.t('מכין עמוד {n} מתוך {t}…', { n, t: total }), n / total);
-        const c = await V.renderOffscreen(n, 1.6);
+        const c = await V.renderOffscreen(n, 1.6, { doc, rotation });
+        const src = await canvasToSrc(c);
+        c.width = 0; c.height = 0;
+        if (cancelled) break;
         const img = document.createElement('img');
-        img.src = c.toDataURL('image/jpeg', 0.9);
-        c.width = 0;
+        img.src = src;
         root.appendChild(img);
       }
+    } catch (e) {
+      clearPrintRoot();
+      PV.error(PV.errMsg(e));
+      return;
     } finally { PV.progress.hide(); }
-    if (cancelled) { root.innerHTML = ''; return; }
+    if (cancelled) { clearPrintRoot(); return; }
     if (V.count > total) PV.toast(PV.t('הוכנו {n} העמודים הראשונים', { n: total }));
-    // הדפסה דורשת לחיצה טרייה של המשתמש — לכן כפתור אישור
+    // הדפסה דורשת לחיצה טרייה של המשתמש — לכן כפתור אישור. בלי לחיצה (הבועה נעלמה) התמונות משתחררות
     showSnackAction(PV.t('המסמך מוכן להדפסה'), PV.t('הדפסה'), () => {
-      if (PV.hasOtz()) PV.call('ui.print', { jobName: V.doc.name || 'PDF' }).catch((e) => { if (e && e.code === 'error.unknown_method') window.print(); else PV.error(PV.errMsg(e)); });
-      else window.print();
-    });
+      if (PV.hasOtz()) {
+        // לא ידוע אם אוצריא מסיימת לקרוא את הדף כשההבטחה חוזרת — לכן ניקוי מושהה (afterprint, אם יגיע, מנקה מיד)
+        PV.call('ui.print', { jobName: name })
+          .then(() => setTimeout(clearPrintRoot, 60000), (e) => { if (e && e.code === 'error.unknown_method') { window.print(); clearPrintRoot(); } else { clearPrintRoot(); PV.error(PV.errMsg(e)); } });
+      } else { window.print(); clearPrintRoot(); }
+    }, clearPrintRoot);
   }
-  function showSnackAction(text, label, fn) {
+  function showSnackAction(text, label, fn, onExpire) {
     const bar = $('snackbar');
     $('snackbar-text').textContent = text;
     let btn = bar.querySelector('.btn');
@@ -434,11 +463,12 @@
     btn = document.createElement('button');
     btn.className = 'btn compact filled';
     btn.textContent = label;
-    btn.addEventListener('click', () => { bar.classList.remove('show'); btn.remove(); fn(); });
+    let clicked = false;
+    btn.addEventListener('click', () => { clicked = true; bar.classList.remove('show'); btn.remove(); fn(); });
     bar.appendChild(btn);
     bar.classList.remove('error');
     bar.classList.add('show');
-    setTimeout(() => { if (btn.isConnected) { bar.classList.remove('show'); btn.remove(); } }, 20000);
+    setTimeout(() => { if (btn.isConnected) { bar.classList.remove('show'); btn.remove(); } if (!clicked && onExpire) onExpire(); }, 20000);
   }
 
   // ── שכבת הגדרות / OCR / אודות ─────────────────────────────────────────

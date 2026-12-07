@@ -676,9 +676,10 @@
     job1.n = page;
     O.engineOverride = (opts && opts.engine) || null;
     PV.progress.show(currentEngine() === 'snip' ? PV.t('מפעיל את כלי החיתוך…') : PV.t('טוען את מנוע ה-OCR…'));
+    let canvas = null;
     try {
       const t0 = Date.now();
-      const canvas = await V.renderOffscreen(page, Number(PV.settings.ocrQuality) || 2, { doc, rotation });
+      canvas = await V.renderOffscreen(page, Number(PV.settings.ocrQuality) || 2, { doc, rotation });
       const renderMs = Date.now() - t0;
       PV.progress.update((inBackground() ? '«' + label + '» · ' : '') + PV.t('מזהה טקסט בעמוד {n}…', { n: page }), 0);
       const text = await O.recognize(canvas, (p) => PV.progress.update(null, p));
@@ -689,7 +690,10 @@
       else if (inBackground()) PV.toast(PV.t('ה-OCR של «{n}» הסתיים — התוצאה בחלונית הטקסט', { n: label }));
     } catch (e) {
       PV.error(PV.t('שגיאה ב-OCR: {e}', { e: PV.errMsg(e) }));
-    } finally { jobEnd(); O.engineOverride = null; PV.progress.hide(); }
+    } finally {
+      if (canvas) { canvas.width = 0; canvas.height = 0; }   // #98 T08: משחררים את הקנבס גם בביטול ובשגיאה
+      jobEnd(); O.engineOverride = null; PV.progress.hide();
+    }
   };
 
   O.ocrCanvas = async function (canvas, label, opts) {
@@ -735,12 +739,21 @@
     O.engineOverride = engine;
     let streak = 0;
     let cancelled = false;
-    job.cancel = () => { cancelled = true; };
+    let pre = null; // העמוד הבא מוכן מראש בזמן שהמנוע מזהה את הנוכחי
+    // #98 T08: ביטול עוצר גם את רינדור העמוד הבא שכבר התחיל, ולא רק מסמן דגל
+    const cancel = () => { cancelled = true; dropPrefetch(); };
+    function dropPrefetch() {
+      const p = pre; pre = null;
+      if (!p) return;
+      p.hold.cancelled = true;
+      if (p.hold.task) { try { p.hold.task.cancel(); } catch (e) { /* כבר הסתיים */ } }
+      p.p.then((c) => { if (c) { c.width = 0; c.height = 0; } });
+    }
+    job.cancel = cancel;
     const pfx = () => (inBackground() ? '«' + label + '» · ' : '');
-    PV.progress.show(PV.t('מכין…'), () => { cancelled = true; });
+    PV.progress.show(PV.t('מכין…'), cancel);
     if (useOcr) PV.tryCall('ui.setUnsavedChanges', { hasChanges: true, message: PV.t('זיהוי הטקסט במסמך עדיין רץ') });
     const parts = [];
-    let pre = null; // העמוד הבא מוכן מראש בזמן שהמנוע מזהה את הנוכחי
     const t0 = Date.now();
     const st0 = PV.bridge.stats ? { ...PV.bridge.stats } : null;
     O.lastRun = null;
@@ -756,10 +769,15 @@
         if (!useOcr && docAtStart.kind === 'pdf') text = await V.getPageText(n, docAtStart); // "OCR" מזהה תמיד במנוע; רק "טקסט מוטבע" מחלץ את הקיים
         if (useOcr) {
           const q = Number(PV.settings.ocrQuality) || 2;
-          let canvas = (pre && pre.n === n) ? await pre.p : null;
-          if (!canvas) canvas = await V.renderOffscreen(n, q, { doc: docAtStart, rotation: rotAtStart });
+          const mine = (pre && pre.n === n) ? pre : null;
           pre = null;
-          if (i + 1 < total && !cancelled) { const nx = list[i + 1]; pre = { n: nx, p: V.renderOffscreen(nx, q, { doc: docAtStart, rotation: rotAtStart }).catch(() => null) }; }
+          let canvas = mine ? await mine.p : null;
+          if (cancelled) { if (canvas) { canvas.width = 0; canvas.height = 0; } break; }
+          if (!canvas) canvas = await V.renderOffscreen(n, q, { doc: docAtStart, rotation: rotAtStart });
+          if (i + 1 < total && !cancelled) {
+            const nx = list[i + 1], hold = {};
+            pre = { n: nx, hold, p: V.renderOffscreen(nx, q, { doc: docAtStart, rotation: rotAtStart, hold }).catch(() => null) };
+          }
           try {
             text = await O.recognize(canvas, (p) => PV.progress.update(null, (i + p) / total));
             streak = 0;
@@ -767,8 +785,7 @@
             // עמוד שנכשל לא עוצר את כל הריצה; שלושה כשלונות רצופים כן עוצרים
             if (!viaSnip || ++streak >= 3) throw e;
             text = PV.t('(שגיאה בזיהוי: {e})', { e: PV.errMsg(e) });
-          }
-          canvas.width = 0; canvas.height = 0;
+          } finally { canvas.width = 0; canvas.height = 0; }
         }
         parts.push('— ' + PV.t('עמוד {n}', { n }) + ' —\n' + (text || PV.t('(אין טקסט)')));
         if ((i + 1) % 3 === 0 || i + 1 === total) O.show(parts.join('\n\n'), { title, sub: label + ' · ' + (i + 1) + '/' + total, source: useOcr ? 'ocr' : 'embedded', quiet: true, doc: docAtStart });
@@ -784,6 +801,7 @@
     } catch (e) {
       PV.error(PV.t('שגיאה: {e}', { e: PV.errMsg(e) }));
     } finally {
+      dropPrefetch();
       jobEnd();
       O.engineOverride = null;
       PV.progress.hide();
@@ -1115,6 +1133,7 @@
   };
 
   function fillPrintRoot() {
+    if (PV.clearPrintRoot) PV.clearPrintRoot();
     const root = $('print-root');
     root.className = 'print-root';
     root.innerHTML = '';

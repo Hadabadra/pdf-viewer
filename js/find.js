@@ -8,10 +8,12 @@
 
   /** אינדקס לעמוד: טקסט מנורמל + מיפוי כל תו בחזרה ל-(פריט, מיקום). */
   const indexCache = new Map();
+  let indexGen = 0;   // גדל בכל החלפת מסמך
   async function pageIndex(n, ignoreNikud) {
     const key = n + ':' + (ignoreNikud ? 1 : 0);
     if (indexCache.has(key)) return indexCache.get(key);
-    const tc = await V.getPageTextContent(n);
+    const doc = V.doc, gen = indexGen;
+    const tc = await V.getPageTextContent(n, doc);
     const map = [];
     let text = '';
     if (tc) {
@@ -35,10 +37,10 @@
       });
     }
     const res = { text, map };
-    indexCache.set(key, res);
+    if (V.doc === doc && gen === indexGen) indexCache.set(key, res);   // #98 T05: לא למלא את מטמון המסמך החדש בטקסט של הקודם
     return res;
   }
-  PV.on('doc', () => { indexCache.clear(); F.reset(); });
+  PV.on('doc', () => { indexGen++; indexCache.clear(); F.reset(); });
 
   function normalizeQuery(q, ignoreNikud) {
     let s = q.toLowerCase().replace(/\s+/g, ' ').trim();

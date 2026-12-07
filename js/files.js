@@ -1076,13 +1076,22 @@
   };
 
   // ── קבצי ה-PDF שבתיקיות — בחיפוש הספרייה של אוצריא ────────────────────
-  let syncing = false;
-  Fs.syncLibrary = async function (opts) {
-    if (!PV.hasOtz() || syncing) return;
+  // #98 T32: סנכרון אחד בכל רגע. קריאה בזמן ריצה לא מתחילה סריקה מקבילה; היא מסמנת ריצה אחת נוספת בסוף (התיקיות אולי השתנו)
+  let syncRun = null, syncAgain = null;
+  Fs.syncLibrary = function (opts) {
+    if (!PV.hasOtz()) return Promise.resolve();
+    if (syncRun) { syncAgain = Object.assign({}, syncAgain, opts); return syncRun; }
+    syncRun = syncOnce(opts).finally(() => {
+      const next = syncAgain;
+      syncRun = null; syncAgain = null;
+      if (next) Fs.syncLibrary(next);
+    });
+    return syncRun;
+  };
+  async function syncOnce(opts) {
     const statusEl = $('library-sync-status');
     const enabled = await PV.store.get('showInLibrary', true);
     if (enabled === false) { statusEl.textContent = ''; return; }
-    syncing = true;
     try {
       const map = (await PV.store.get('libmap', null)) || { next: 1, items: {} };
       const books = [], used = {};
@@ -1113,8 +1122,8 @@
       if (books.length >= LIB_MAX_BOOKS) statusEl.textContent += ' ' + PV.t('(הגעתם למגבלה של {n} קבצים — חלק מהקבצים לא נכללו)', { n: LIB_MAX_BOOKS });
     } catch (e) {
       statusEl.textContent = PV.t('הסנכרון לספרייה נכשל: {e}', { e: PV.errMsg(e) });
-    } finally { syncing = false; }
-  };
+    }
+  }
 
   Fs.openProviderBook = async function (ev) {
     if (!ev || ev.provider !== PROVIDER) return;
