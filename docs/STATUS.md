@@ -20,3 +20,8 @@
 ## בקשות פיצ׳ר פתוחות
 
 * עריכת PDF (הוספת טקסט, מחיקה וסידור עמודים) — בקשה מ-[#102](https://github.com/Hadabadra/pdf-viewer/issues/102). טרם נבדקה היתכנות.
+
+## 📥 הצעות מפניות שנסגרו (10/12/2026)
+- סימון מקום המילה בעמוד כשעומדים עליה בטקסט המחולץ, כמו באתר עריכת הספרים של אוצריא — [#114](https://github.com/Hadabadra/pdf-viewer/issues/114).
+- עריכת PDF — [#103](https://github.com/Hadabadra/pdf-viewer/issues/103).
+- פתיחה במחשב מנותק: התווית ״דורש אינטרנט״ נגזרת ב-אוצריא מ-network.enabled במניפסט — אי אפשר להסיר בלי שינוי באוצריא עצמה (ר׳ Hadabadra/madaei-hatanach#668) — [#103](https://github.com/Hadabadra/pdf-viewer/issues/103).
