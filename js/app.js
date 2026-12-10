@@ -335,6 +335,8 @@
     const hasSel = !!String(window.getSelection() || '').trim();
     ctx.querySelector('[data-cact="copy"]').hidden = !hasSel;
     ctx.querySelector('[data-cact="search"]').hidden = !hasSel;
+    ctx.querySelector('[data-cact="gloss"]').hidden = !hasSel;
+    ctx.querySelector('[data-cact="identify"]').hidden = !hasSel;
     ctx.hidden = false;
     const w = ctx.offsetWidth, h = ctx.offsetHeight;
     ctx.style.left = Math.min(e.clientX, window.innerWidth - w - 6) + 'px';
@@ -346,6 +348,8 @@
     const a = b.getAttribute('data-cact'), sel = String(window.getSelection() || '').trim();
     if (a === 'copy') navigator.clipboard.writeText(sel).then(() => PV.toast(PV.t('הועתק')), () => document.execCommand('copy'));
     else if (a === 'search') O.searchLibrary(sel);
+    else if (a === 'gloss') PV.links.gloss(sel);
+    else if (a === 'identify') PV.links.identify(sel);
     else if (a === 'extract') O.extractPage(ctxPage);
     else if (a === 'ocr') O.ocrPage(ctxPage);
     else if (a === 'region') O.startRegion();

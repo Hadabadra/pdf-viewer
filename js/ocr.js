@@ -1195,12 +1195,20 @@
     $('textpanel').addEventListener('contextmenu', (e) => {
       e.preventDefault();
       tNiq.classList.toggle('checked', !!PV.settings.showNiqqud);
+      const tSel = String(window.getSelection() || '').trim();
+      tctx.querySelectorAll('[data-needsel]').forEach((x) => { x.hidden = !tSel; });
+      tctx.dataset.sel = tSel;
       tctx.hidden = false;
       const w = tctx.offsetWidth, h = tctx.offsetHeight;
       tctx.style.left = Math.max(4, Math.min(e.clientX, window.innerWidth - w - 6)) + 'px';
       tctx.style.top = Math.max(4, Math.min(e.clientY, window.innerHeight - h - 6)) + 'px';
     });
     tNiq.addEventListener('click', (e) => { e.stopPropagation(); hideTctx(); O.setNiqqud(!PV.settings.showNiqqud); });
+    tctx.querySelectorAll('[data-tcact="gloss"],[data-tcact="identify"]').forEach((b) => b.addEventListener('click', (e) => {
+      e.stopPropagation(); hideTctx();
+      const sel = tctx.dataset.sel || '';
+      if (b.dataset.tcact === 'gloss') PV.links.gloss(sel); else PV.links.identify(sel);
+    }));
     document.addEventListener('click', hideTctx);
     window.addEventListener('blur', hideTctx);
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape') hideTctx(); });
