@@ -798,12 +798,17 @@
 <div class="ctx-menu" id="ctx-menu" hidden>
   <button class="menu-item" data-cact="copy"><i data-icon="copy"></i><span class="mi-text">העתקה</span></button>
   <button class="menu-item" data-cact="search"><i data-icon="book_search"></i><span class="mi-text">חיפוש הסימון בספרייה</span></button>
+  <button class="menu-item" data-cact="gloss"><i data-icon="book_open"></i><span class="mi-text">פירוש בלשון הקודש</span></button>
+  <button class="menu-item" data-cact="identify"><i data-icon="search"></i><span class="mi-text">זיהוי בעינים למקרא</span></button>
   <div class="menu-sep"></div>
   <button class="menu-item" data-cact="extract"><i data-icon="document_text"></i><span class="mi-text">חלץ טקסט מהעמוד</span></button>
   <button class="menu-item" data-cact="ocr"><i data-icon="scan_text"></i><span class="mi-text">OCR לעמוד</span></button>
   <button class="menu-item" data-cact="region"><i data-icon="crop"></i><span class="mi-text">OCR לאזור מסומן</span></button>
 </div>
 <div class="ctx-menu" id="text-ctx" hidden>
+  <button class="menu-item" data-tcact="gloss" data-needsel><i data-icon="book_open"></i><span class="mi-text">פירוש בלשון הקודש</span></button>
+  <button class="menu-item" data-tcact="identify" data-needsel><i data-icon="search"></i><span class="mi-text">זיהוי בעינים למקרא</span></button>
+  <div class="menu-sep" data-needsel></div>
   <button class="menu-item" data-tcact="niqqud"><i data-icon="document_text"></i><span class="mi-text">הצג ניקוד</span><i data-icon="checkmark" class="mi-check"></i></button>
 </div>
 <div class="ctx-menu" id="folder-ctx" hidden>
@@ -837,6 +842,7 @@
 <script src="./js/capture.js"></script>
 <script src="./js/tabs.js"></script>
 <script src="./js/pagecolor.js"></script>
+<script src="./js/plugin-links.js"></script>
 <script src="./js/app.js"></script>
 <script src="./js/bookmarks.js"></script>
 <script src="./js/openwith.js"></script>

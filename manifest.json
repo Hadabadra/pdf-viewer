@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "com.chadbedera.pdfviewer",
   "name": "צופה PDF+OCR",
-  "version": "6.3.4",
+  "version": "6.3.5",
   "description": "צופה PDF, תמונות ומסמכים בעיצוב אוצריא: חיפוש, תוכן עניינים, OCR בעברית, התיקיות שלי בחיפוש הספרייה ופתיחת ספרי PDF בעמוד הנוכחי.",
   "author": "חד בדרא, arye000001-boop",
   "homepage": "https://github.com/Hadabadra/pdf-viewer",
@@ -34,7 +34,8 @@
     "app.open_url",
     "network.localhost",
     "events.subscribe:settings.changed",
-    "events.subscribe:plugin.permissions_changed"
+    "events.subscribe:plugin.permissions_changed",
+    "plugin.open_other"
   ],
   "contributes": {
     "toolTab": {
