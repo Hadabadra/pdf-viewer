@@ -1031,8 +1031,8 @@
    *  מחזיר מיד, בלי להמתין לגשר: { items, scanning, wait }.
    *  items — [{ name, path, abs, folderToken }] מדורגות (abs = הנתיב המלא, או '' אם לא ידוע);
    *  scanning — עדיין אין מדד שלם (הוחזרו תוצאות חלקיות); wait — הבטחה שמסתיימת כשהמדד מוכן (או null). */
-  Fs.searchFolderFiles = function (raw) {
-    const out = { items: [], scanning: false, wait: null };
+  Fs.searchFolderFiles = function (raw, limit) {
+    const out = { items: [], scanning: false, wait: null, total: 0 };
     const tokens = nrmSearch(raw).split(' ').filter(Boolean);
     if (!folders.length || !tokens.length) return out;
     let src = folderIndex;
@@ -1055,7 +1055,10 @@
     hits.sort(hits.length <= 5000
       ? (a, b) => b[1] - a[1] || folderCollator.compare(a[0].name, b[0].name)
       : (a, b) => b[1] - a[1] || (a[0].nf < b[0].nf ? -1 : a[0].nf > b[0].nf ? 1 : 0));
-    out.items = hits.map(([x]) => ({
+    // #98 T31: הצרכן מציג עד 100 — בונים אובייקטי תוצאה (כולל abs) רק לטווח שיוצג, לא לכל ההתאמות
+    out.total = hits.length;
+    const top = limit > 0 && hits.length > limit ? hits.slice(0, limit) : hits;
+    out.items = top.map(([x]) => ({
       name: x.name, path: x.path, folderToken: x.f.folderToken,
       abs: x.f.path ? String(x.f.path).replace(/[\\/]+$/, '') + '\\' + String(x.path).replace(/\//g, '\\') : '',
     }));
