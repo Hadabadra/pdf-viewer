@@ -116,7 +116,7 @@
     try {
       ok = await PV.files.openSource(p.source, { page: p.page, frac: p.frac, zoom: p.zoom, rotation: p.rotation, name: p.name, tabId: tab.id, noRecent: true, origin: 'restore' });
     } catch (e) { ok = false; }
-    if (!ok && tab.pending === p) {
+    if (!ok && tab.pending === p && T.active === tab.id) {   // יצאו מהלשונית באמצע הטעינה — היא נשארת ממתינה
       // הקובץ לא זמין (הוזז/נמחק/אין הרשאה) — הלשונית הופכת ללשונית ריקה
       tab.pending = null; tab.hasDoc = false; tab.name = ''; tab.kind = null; tab.source = null;
       renderTabs(); scheduleSave();
@@ -128,6 +128,7 @@
     const next = byId(id);
     if (!next) return;
     const cur = activeTab();
+    if (cur) V.cancelLoads(cur.id);   // #98 T06: טעינה ללשונית שעוזבים לא ממשיכה ברקע
     keepText(cur);
     if (cur && V.doc) cur.state = V.suspend();
     T.active = id;
@@ -139,6 +140,7 @@
 
   T.add = function () {
     const cur = activeTab();
+    if (cur) V.cancelLoads(cur.id);
     keepText(cur);
     if (cur && V.doc) cur.state = V.suspend();
     const t = newTab();
@@ -170,6 +172,7 @@
     const i = T.list.findIndex((t) => t.id === id);
     if (i < 0) return;
     const t = T.list[i], wasActive = T.active === id;
+    V.cancelLoads(id);
     rememberClosed(t);
     const closing = wasActive ? V.doc : (t.state && t.state.doc);
     if (closing && closing.busyOcr) {
@@ -201,6 +204,7 @@
     if (T.list.length === 1 && !T.list[0].hasDoc) return;   // כבר אין מה לסגור
     const busy = T.list.find((t) => { const d = t.id === T.active ? V.doc : (t.state && t.state.doc); return d && d.busyOcr; });
     if (busy) { const d = busy.id === T.active ? V.doc : busy.state.doc; PV.toast(PV.t('הלשוניות נסגרו, אבל ה-OCR של «{n}» ממשיך לפעול עד שיסתיים', { n: d.name || '' }), { long: true }); if (PV.ocr && PV.ocr.job && PV.ocr.job.doc === d) PV.ocr.job.notified = true; }
+    V.cancelLoads();
     T.list.forEach(rememberClosed);
     if (V.doc) { const d = V.doc; V.unmount(); V.destroyDoc(d); }
     T.list.forEach((t) => { if (t.id !== T.active && t.state) V.destroyDoc(t.state.doc); });
@@ -222,13 +226,20 @@
     else if (m.snip && cur && cur.snip && V.doc) { target = cur; replace = true; }
     else if (cur && !cur.hasDoc) target = cur;
     const ctx = { target, created: false, prev: null, snip: !!m.snip, openMeta: {} };
+    if (target) {
+      // #98 T06: פתיחה חדשה לאותה לשונית מבטלת את הקודמת, כדי שלא תוצג במקומה ולא תישאר בזיכרון בלי לשונית
+      V.cancelLoads(target.id);
+      target.openSeq = (target.openSeq || 0) + 1;
+      ctx.seq = target.openSeq;
+      ctx.openMeta.loadKey = target.id;
+    }
     ctx.openMeta.beforeMount = () => beforeMount(ctx);
     if (replace) ctx.openMeta.destroyPrev = true;
     return ctx;
   };
   function beforeMount(ctx) {
     if (ctx.target) {
-      if (ctx.target.id !== T.active) { const e = new Error('tab switched'); e.code = 'tab.stale'; throw e; }
+      if (ctx.target.id !== T.active || ctx.target.openSeq !== ctx.seq || T.list.indexOf(ctx.target) < 0) { const e = new Error('tab switched'); e.code = 'tab.stale'; throw e; }
       return;
     }
     const cur = activeTab();

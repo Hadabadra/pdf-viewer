@@ -501,13 +501,13 @@
     const k = nodeKey(f, path);
     let p = dirCache.get(k);
     if (!p) {
-      p = (async () => {
+      p = scanDir(f, path, async () => {
         await (low ? acquireLow() : acquire());
         try {
           const first = await PV.call('fs.listUserFolder', { folderToken: f.folderToken, path, extensions: extArg(EXT_LIST) });
           return await mergeTruncated(first, (ext) => PV.call('fs.listUserFolder', { folderToken: f.folderToken, path, extensions: extArg([ext]) }));
         } finally { release(); }
-      })();
+      });
       p.catch(() => { if (dirCache.get(k) === p) dirCache.delete(k); });
       dirCache.set(k, p);
     }
@@ -691,6 +691,24 @@
     const w = nextSlot - paceMs - now;
     if (w > 0) await sleep(w);
   };
+  // #98 T29: מקור סריקה משותף. העץ, המדד והסנכרון לספרייה מבקשים כל תיקייה דרך scanDir, וקריאה שכבר רצה
+  // או שהסתיימה בדקה האחרונה משותפת לכולם. אחרי SCAN_TTL קוראים שוב מהדיסק (קבצים שנוספו בינתיים).
+  const SCAN_TTL = 60000;
+  const scanShared = new Map();   // folderToken|path → { p, at } (at=0 — עדיין רצה)
+  function scanDir(f, path, fetch) {
+    const k = f.folderToken + '|' + path;
+    const hit = scanShared.get(k);
+    if (hit && (!hit.at || Date.now() - hit.at < SCAN_TTL)) return hit.p;
+    const ent = { p: null, at: 0 };
+    ent.p = Promise.resolve().then(fetch).then((r) => { ent.at = Date.now(); return r; });
+    ent.p.catch(() => { if (scanShared.get(k) === ent) scanShared.delete(k); });
+    scanShared.set(k, ent);
+    return ent.p;
+  }
+  /** רשימת התיקייה המלאה (כל הסוגים, כולל השלמה לתיקייה גדולה) — בהגבלת הקצב של סריקות הרקע. */
+  const crawlList = (f, path) => scanDir(f, path, async () => mergeTruncated(
+    await listWithRetry(f, path, { extensions: extArg(EXT_LIST) }),
+    (ext) => listWithRetry(f, path, { extensions: extArg([ext]) })));
   async function listWithRetry(f, path, extra) {
     let err;
     for (let i = 0; ; i++) {
@@ -827,10 +845,9 @@
           states.push(st);
           let running = 0;
           const work = async (cur) => {
-            let d;
-            try { d = await listWithRetry(f, cur.path, { extensions: extArg(EXT_LIST) }); } catch (e) { failed++; return; }
+            let m;
+            try { m = await crawlList(f, cur.path); } catch (e) { failed++; return; }
             dirs++;
-            const m = await mergeTruncated(d, (ext) => listWithRetry(f, cur.path, { extensions: extArg([ext]) }));
             if (m.truncated) truncDirs++;
             for (const en of m.entries) {
               if (en.type === 'dir') {
@@ -1101,10 +1118,11 @@
         while (queue.length && books.length < LIB_MAX_BOOKS) {
           const cur = queue.shift();
           let d;
-          try { d = await listWithRetry(f, cur.path, { extensions: ['pdf'] }); }
+          try { d = await crawlList(f, cur.path); }
           catch (e) { continue; }
           for (const en of d.entries || []) {
             if (en.type === 'dir') { if (cur.depth < MAX_DEPTH && !isExcluded(f, en.path)) queue.push({ path: en.path, depth: cur.depth + 1, cat: cur.cat.concat(en.name) }); continue; }
+            if (!/\.pdf$/i.test(en.name || '')) continue;
             const k = f.folderToken + '|' + en.path;
             let id = map.items[k] && map.items[k].id;
             if (!id) id = map.next++;

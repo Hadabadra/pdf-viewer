@@ -80,10 +80,22 @@
     pagesEl.hidden = false;
     viewerEl.querySelectorAll('.doc-frame').forEach((f) => f.remove());
   };
+  /** מחזיר הבטחה שמתיישבת כשההריסה הסתיימה (ולעולם לא נדחית). */
   V.destroyDoc = function (doc) {
-    if (doc && doc.busyOcr) { doc.destroyLater = true; return; } // ה-OCR עדיין רץ על המסמך — ייהרס רק בסיומו
-    if (doc && doc.pdf) { try { doc.pdf.destroy(); } catch (e) { /* כבר נסגר */ } }
+    if (doc && doc.busyOcr) { doc.destroyLater = true; return Promise.resolve(); } // ה-OCR עדיין רץ על המסמך — ייהרס רק בסיומו
+    if (!doc || !doc.pdf) return Promise.resolve();
+    try { return Promise.resolve(doc.pdf.destroy()).catch(() => {}); } catch (e) { return Promise.resolve(); }
   };
+
+  // #98 T06: טעינות PDF שעדיין רצות. key = הלשונית שהטעינה מיועדת לה (null = לשונית חדשה)
+  const loads = new Set();
+  function staleError() { const e = new Error('tab switched'); e.code = 'tab.stale'; return e; }
+  function destroyTask(task) { try { return Promise.resolve(task.destroy()).catch(() => {}); } catch (e) { return Promise.resolve(); } }
+  /** מבטל טעינות שעדיין רצות: של לשונית אחת (key), או את כולן (בלי key). */
+  V.cancelLoads = function (key) {
+    loads.forEach((l) => { if (key === undefined || l.key === key) { l.cancelled = true; destroyTask(l.task); } });
+  };
+  V.pendingLoads = () => loads.size;
   /** סגירה מלאה של המסמך המוצג (הורס אותו) ומעבר למסך הפתיחה. */
   V.close = function () {
     const d = V.doc;
@@ -251,7 +263,7 @@
   /** kind: 'pdf' (data: ArrayBuffer) | 'images' (data: HTMLCanvasElement[]) | 'text' (data: {parts:[{title,text}]}) | 'html' (data: string) */
   V.open = async function (kind, data, meta) {
     const opts = meta || {};
-    let pdf = null;
+    let pdf = null, loadTask = null;
     if (kind === 'pdf') {
       // גופני ה-PDF הסטנדרטיים (Foxit/Liberation) — בלעדיהם גופנים לא מוטבעים מוצגים משובשים (עברית ודפוס ישן)
       // data: ArrayBuffer (הקובץ כבר בזיכרון) או { url, onProgress } — טעינה הדרגתית מהשרת המקומי של אוצריא (תמיכה ב-Range), בלי להוריד את כל הקובץ לזיכרון
@@ -260,10 +272,17 @@
         // 3.5.2: גופנים לא מוטבעים/סמליים — לא להחליף בגופן מערכת, ולצייר את צורות האותיות עצמן במקום FontFace
         useSystemFonts: false, disableFontFace: true }));
       if (fromUrl && data.onProgress) task.onProgress = data.onProgress;
-      pdf = await task.promise;
+      const load = { task, key: opts.loadKey === undefined ? null : opts.loadKey, cancelled: false };
+      loads.add(load);
+      try { pdf = await task.promise; } catch (e) {
+        destroyTask(task);   // גם טעינה שנכשלה (קובץ פגום, סיסמה) מחזיקה worker עד שהורסים אותה
+        throw load.cancelled ? staleError() : e;
+      } finally { loads.delete(load); }
+      if (load.cancelled) { destroyTask(task); throw staleError(); }
+      loadTask = task;
     }
     if (opts.beforeMount) {
-      try { opts.beforeMount(); } catch (e) { if (pdf) { try { pdf.destroy(); } catch (x) { /* */ } } throw e; }
+      try { opts.beforeMount(); } catch (e) { if (pdf) destroyTask(loadTask); throw e; }
     }
     const prevDoc = V.doc;
     V.unmount();

@@ -187,7 +187,7 @@ async function boot() {
     } finally { W.Otzaria.call = origCall; }
     const runs = A.calls.filter((c) => c[0] === 'library.setProviderBooks').length - before;
     assert(runs >= 1 && runs <= 2, 'ריצות סנכרון: ' + runs + ' (צפוי 1–2, לא 3)');
-    assert.strictEqual(peak, 1, 'סריקות במקביל: ' + peak);
+    assert(peak <= 1, 'סריקות במקביל: ' + peak);   // 0 — התיקייה כבר נקראה בדקה האחרונה (T29, סריקה משותפת)
   });
 
   await check('אין שגיאות JS לא צפויות', () => assert.deepStrictEqual(A.jsErrors, []));

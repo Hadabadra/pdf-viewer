@@ -14,10 +14,10 @@
 בדיקות עשן (jsdom עם אוצריא מדומה; בודקות חיווט וזרימות, לא רינדור ולא OCR):
 
 ```
-cd docs/tests && npm i jsdom && node smoke.js
+cd docs/tests && npm ci && npm test
 ```
 
-בדיקות רגרסיה לביצועים (#98): `node perf-batch1.js` (באותה תיקייה).
+`npm test` מריץ את בדיקות העשן (`smoke.js`), בדיקת המניפסט ובדיקות הרגרסיה לביצועים מ-#98 (`perf-batch1.js`, `perf-batch2.js`). גרסת jsdom נעולה ב-`package-lock.json`.
 
 ## פיתוח ואריזה
 

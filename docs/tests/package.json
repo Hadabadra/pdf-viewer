@@ -1,0 +1,11 @@
+{
+  "name": "pdf-viewer-tests",
+  "private": true,
+  "description": "בדיקות עשן ורגרסיה לצופה PDF+OCR (jsdom). לא נארז לתוסף.",
+  "scripts": {
+    "test": "node manifest-offline.js && node smoke.js && node perf-batch1.js && node perf-batch2.js"
+  },
+  "devDependencies": {
+    "jsdom": "31.0.1"
+  }
+}
