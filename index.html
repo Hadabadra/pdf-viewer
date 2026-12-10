@@ -435,7 +435,43 @@
       </div>
       <div class="card" id="whats-new">
         <h3><i data-icon="add"></i>מה חדש</h3>
-        <p class="muted">תיקונים לפי הערות המשתמשים בפורום:
+                <span class="version-tag" data-t-skip>6.3.6</span>
+        <ul>
+          <li><b>״מה חדש״ מעודכן</b> (<a href="#" data-url="https://github.com/Hadabadra/pdf-viewer/issues/112">#112</a>, <a href="#" data-url="https://github.com/Hadabadra/pdf-viewer/issues/113">#113</a>): הכרטיס ״מה חדש״ בהגדרות ומספר הגרסה בתוסף עמדו על 6.2.3 — עכשיו הם מתעדכנים מיומן השינויים בכל גרסה, ואחרי עדכון מוצגת פעם אחת הודעה קצרה על מה שהתחדש.</li>
+        </ul>
+        <span class="version-tag" data-t-skip>6.3.5</span>
+        <ul>
+          <li><b>חיבור לתוספים אחרים</b> (<a href="#" data-url="https://github.com/Hadabadra/pdf-viewer/issues/109">#109</a>): בלחיצה ימנית על מילה מסומנת — בעמוד או בחלונית הטקסט המחולץ — ״פירוש בלשון הקודש״ פותח את המילה בתוסף <a href="#" data-url="https://otzaria.org/plugins/6ade7923afc55cf35f057cf1">לשון הקודש</a>, ו״זיהוי בעינים למקרא״ שולח את הקטע לזיהוי אנשים, מקומות, חי, צומח ודומם בתוסף <a href="#" data-url="https://otzaria.org/plugins/6a671db1dd175558ae6f20ac">עינים למקרא</a>. תוסף שאינו מותקן — מוצע דף החנות שלו.</li>
+        </ul>
+        <span class="version-tag" data-t-skip>6.3.4</span>
+        <ul>
+          <li>ביצועים, מתוך התוכנית ב-<a href="#" data-url="https://github.com/Hadabadra/pdf-viewer/issues/98">#98</a>: חיפוש בתיקיות עם הרבה התאמות בונה את רשימת התוצאות רק למה שמוצג (עד 100), ולא לכל קובץ שהתאים. החיפוש מהיר יותר בתיקיות גדולות (T31).</li>
+        </ul>
+        <span class="version-tag" data-t-skip>6.3.3</span>
+        <ul>
+          <li>ביצועים, הגל השני מתוך התוכנית ב-<a href="#" data-url="https://github.com/Hadabadra/pdf-viewer/issues/98">#98</a>:</li>
+          <li>בדיקות: בדיקות העשן הותאמו לממשק הנוכחי, ונוספו בדיקות רגרסיה `docs/tests/perf-batch2.js`. הרצת כולן: `cd docs/tests &amp;&amp; npm ci &amp;&amp; npm test` (T02).</li>
+        </ul>
+        <span class="version-tag" data-t-skip>6.3.2</span>
+        <ul>
+          <li>ביצועים, הגל הראשון מתוך התוכנית ב-<a href="#" data-url="https://github.com/Hadabadra/pdf-viewer/issues/98">#98</a>:</li>
+          <li>בדיקות רגרסיה חדשות: `docs/tests/perf-batch1.js`.</li>
+        </ul>
+        <span class="version-tag" data-t-skip>6.3.1</span>
+        <ul>
+          <li><b>עובד גם בלי אינטרנט</b> (<a href="#" data-url="https://github.com/Hadabadra/pdf-viewer/issues/102">#102</a>, <a href="#" data-url="https://github.com/Hadabadra/pdf-viewer/issues/103">#103</a>): ההרשאה הכללית `network.access` והכתובת של מודל כתב היד הוסרו מהמניפסט. הן נדרשו רק להורדה חד-פעמית של המודל, ובמחשב מנותק אוצריא דחתה אותן והסירה את התוסף מהרשימה. הצופה, החיפוש, הלשוניות וה-OCR לא צריכים רשת.</li>
+          <li>מודל כתב היד: בגרסה המלאה הוא ארוז בתוך התוסף; בגרסה הרגילה בוחרים את הקובץ `mishkefet-v1.bin` מהמחשב בהגדרות ← OCR (ההורדה האוטומטית כבויה, וההודעה מסבירה מה לעשות).</li>
+        </ul>
+        <span class="version-tag" data-t-skip>6.3.0</span>
+        <ul>
+          <li><b>חילוץ וזיהוי בשני כפתורים נפרדים</b> בסרגל: "חילוץ" (הטקסט המוטבע בקובץ, בלי OCR) ו"זיהוי טקסט (OCR)". כל כפתור פותח את התפריט במצב שלו, בלי להחליף מצב בתוך התפריט (<a href="#" data-url="https://github.com/Hadabadra/pdf-viewer/issues/99">#99</a>).</li>
+          <li>ביצועים, מתוך התוכנית ב-<a href="#" data-url="https://github.com/Hadabadra/pdf-viewer/issues/98">#98</a>: עמוד ענק בזום גבוה כבר לא עובר את תקרת הזיכרון של הקנבס (T03, בתצוגה), וכתובות ה-Blob של מנועי ה-OCR וכתב היד משתחררות אחרי הטעינה; איפוס המנוע באמצע טעינה כבר לא מחייה worker ישן (T07).</li>
+        </ul>
+        <span class="version-tag" data-t-skip>6.2.4</span>
+        <ul>
+          <li>כל ייצוא והדפסה (קבצים, PDF, הדפסה) נושאים "כל הזכויות שמורות" וקישור להורדת התוסף בחנות ובגיטהאב.</li>
+        </ul>
+<p class="muted">תיקונים לפי הערות המשתמשים בפורום:
           <a href="#" data-url="https://otzaria.org/forum/post/43255">פוסט 43255</a> ·
           <a href="#" data-url="https://otzaria.org/forum/post/43381">פוסט 43381</a></p>
         <span class="version-tag" data-t-skip>6.2.3</span>

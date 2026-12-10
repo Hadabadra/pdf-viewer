@@ -1004,3 +1004,16 @@ document.addEventListener('click', (e) => {
   const url = a.getAttribute('data-url');
   if (PV.hasOtz()) PV.call('app.openUrl', { url }).catch(() => PV.toast(url, { long: true })); else window.open(url, '_blank');
 });
+
+/* #112 — אחרי עדכון גרסה: הודעה אחת על מה שהתחדש (הפירוט המלא — בכרטיס ״מה חדש״ בהגדרות) */
+(function () {
+  try {
+    const k = 'pv_seen_version', prev = localStorage.getItem(k);
+    localStorage.setItem(k, PV.version);
+    if (!prev || prev === PV.version) return;
+    const ul = document.querySelector('#whats-new ul');
+    const items = ul ? [...ul.querySelectorAll('li')].slice(0, 3).map(li => '• ' + li.textContent.trim().slice(0, 160)).join('\n') : '';
+    const msg = 'צופה PDF עודכן לגרסה ' + PV.version + (items ? ':\n' + items : '') + '\n(הפירוט המלא: הגדרות ← מה חדש)';
+    setTimeout(() => { if (PV.hasOtz()) PV.call('ui.showMessage', { message: msg }).catch(() => PV.toast(msg, { long: true })); else PV.toast(msg, { long: true }); }, 1500);
+  } catch (e) { /* localStorage חסום — מדלגים */ }
+})();
