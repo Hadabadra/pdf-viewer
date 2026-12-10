@@ -390,7 +390,7 @@
 
       // שלב 1: התיקיות שנוספו לתוסף — מיד, בלי להמתין לגשר (המדד שלהן נבנה ברקע)
       let fr = null;
-      try { fr = PV.files && PV.files.searchFolderFiles ? PV.files.searchFolderFiles(text) : null; } catch (e) { fr = null; }
+      try { fr = PV.files && PV.files.searchFolderFiles ? PV.files.searchFolderFiles(text, MAX * 2) : null; } catch (e) { fr = null; }
       if (fr) {
         for (const x of fr.items) {
           if (n >= MAX) break;
