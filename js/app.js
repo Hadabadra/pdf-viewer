@@ -883,6 +883,17 @@
       mkStatus();
     });
     $('mk-clear').addEventListener('click', async () => { PV.mishkefet.reset(); await PV.mishkefet.clearCache(); mkStatus(); });
+    // 6.3.7 (#117): כתובת הורדת המודל — להעתקה או לפתיחה בדפדפן החיצוני
+    if ($('mk-url') && PV.mishkefet) {
+      const mkUrl = PV.mishkefet.MODEL_PAGE || PV.mishkefet.MODEL_URL;
+      $('mk-url').textContent = mkUrl;
+      $('mk-url-copy').addEventListener('click', async () => {
+        let ok = false; try { await navigator.clipboard.writeText(mkUrl); ok = true; } catch (e) {}
+        if (!ok) { try { const t = document.createElement('textarea'); t.value = mkUrl; document.body.appendChild(t); t.select(); ok = document.execCommand('copy'); t.remove(); } catch (e) {} }
+        PV.toast(ok ? PV.t('הכתובת הועתקה') : mkUrl, { long: !ok });
+      });
+      $('mk-url-open').addEventListener('click', () => { if (PV.hasOtz()) PV.call('app.openUrl', { url: mkUrl }).catch(() => PV.toast(mkUrl, { long: true })); else window.open(mkUrl, '_blank'); });
+    }
     bindSetting('set-ocr-cols', 'ocrCols');
     refreshSnip(false);
     bindStoreSwitch('set-library', 'showInLibrary', (on) => { if (on) Fs.syncLibrary({ verbose: true }); else $('library-sync-status').textContent = PV.t('הקבצים הוסתרו מחיפוש הספרייה'); });
