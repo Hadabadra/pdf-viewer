@@ -357,6 +357,9 @@
           </select></div>
         <div class="setting-row" id="row-mishkefet"><div class="sr-text"><b>מודל כתב יד (משקפת)</b><span id="mk-status">מודל לזיהוי כתב יד עברי. יורד פעם אחת מ-GitHub בשימוש הראשון ונשמר במחשב. בלי רשת — אפשר להוריד את הקובץ ולבחור אותו כאן.</span></div>
           <div class="row-actions"><button class="btn compact" id="mk-pick">בחירת קובץ מודל</button><button class="btn compact" id="mk-clear">מחיקת המודל השמור</button></div></div>
+        <!-- 6.3.7 (#117): כתובת הורדת מודל כתב היד — להעתקה או לפתיחה בדפדפן, למי שההורדה האוטומטית לא עובדת אצלו (סינון/ללא רשת) -->
+        <div class="setting-row" id="row-mishkefet-url"><div class="sr-text"><b>כתובת להורדת מודל כתב היד</b><span>אם ההורדה האוטומטית לא עובדת (סינון, מחשב בלי רשת): מורידים את הקובץ מהכתובת הזו במחשב אחר או בדפדפן, ובוחרים אותו למעלה ב״בחירת קובץ מודל״.</span><code id="mk-url" dir="ltr" data-t-skip style="display:block;margin-top:.3em;word-break:break-all;font-size:.85em"></code></div>
+          <div class="row-actions"><button class="btn compact" id="mk-url-copy">העתקת הכתובת</button><button class="btn compact" id="mk-url-open">פתיחה בדפדפן</button></div></div>
         <div class="setting-row" id="row-rashi-model"><div class="sr-text"><b>מנוע זיהוי כתב רש"י</b><span>מודל Tesseract לכתב רש"י (בחירת "רש"י" בתפריט הזיהוי). מדויק: זיהוי טוב יותר ואיטי יותר · מהיר: קטן ומהיר יותר, פחות מדויק</span></div>
           <select class="select" id="set-rashi-model">
             <option value="best">מדויק</option>
@@ -417,6 +420,7 @@
         <h3><i data-icon="document_pdf"></i>צופה PDF+OCR <span class="muted" id="about-version" data-t-skip></span></h3>
         <p>פתיחת קבצי PDF, תמונה ומסמכים באוצריא — עם חיפוש, תוכן עניינים, בחירת טקסט וזיהוי טקסט (OCR) בעברית.</p>
         <p class="muted">מאת חד בדרא · נבנה בעזרת Claude</p>
+        <p class="muted" data-t-skip>© כל הזכויות שמורות — צופה PDF+OCR, תוסף לאוצריא מאת Hadabadra (חד בדרא). <a href="#" data-url="https://otzaria.org/plugins/6a57b284db5dcef1977677d1">דף התוסף בחנות</a> · <a href="#" data-url="https://github.com/Hadabadra/pdf-viewer">GitHub</a></p>
       </div>
       <div class="card">
         <h3><i data-icon="info"></i>טוב לדעת</h3>
@@ -435,7 +439,12 @@
       </div>
       <div class="card" id="whats-new">
         <h3><i data-icon="add"></i>מה חדש</h3>
-                <span class="version-tag" data-t-skip>6.3.6</span>
+                        <span class="version-tag" data-t-skip>6.3.7</span>
+        <ul>
+          <li><b>כתובת להורדת מודל כתב היד</b> (<a href="#" data-url="https://github.com/Hadabadra/pdf-viewer/issues/117">#117</a>): בהגדרות ← OCR, ליד ״מודל כתב יד (משקפת)״ — הכתובת גלויה, עם כפתורי ״העתקת הכתובת״ ו״פתיחה בדפדפן״, למי שההורדה האוטומטית לא עובדת אצלו.</li>
+          <li><b>״כל הזכויות שמורות״ גם בתוסף עצמו</b> (<a href="#" data-url="https://github.com/Hadabadra/pdf-viewer/issues/118">#118</a>): בחלונית ״אודות״, עם קישור לדף התוסף בחנות ולגיטהאב.</li>
+        </ul>
+<span class="version-tag" data-t-skip>6.3.6</span>
         <ul>
           <li><b>״מה חדש״ מעודכן</b> (<a href="#" data-url="https://github.com/Hadabadra/pdf-viewer/issues/112">#112</a>, <a href="#" data-url="https://github.com/Hadabadra/pdf-viewer/issues/113">#113</a>): הכרטיס ״מה חדש״ בהגדרות ומספר הגרסה בתוסף עמדו על 6.2.3 — עכשיו הם מתעדכנים מיומן השינויים בכל גרסה, ואחרי עדכון מוצגת פעם אחת הודעה קצרה על מה שהתחדש.</li>
         </ul>
