@@ -9,39 +9,40 @@
   M.MODEL_PAGE = 'https://github.com/Hadabadra/pdf-viewer/raw/mishkefet-model/mishkefet-v1.bin';
   const DB = 'pv-mishkefet', STORE = 'assets', KEY = 'mishkefet-v1';
 
+  // #98 T35: חיבור אחד משותף (נסגר כשגרסה אחרת של המאגר מבקשת), ובדיקת נוכחות לפי מפתח — בלי לקרוא את המודל (58MB)
+  let dbPromise = null;
   function idb() {
-    return new Promise((res, rej) => {
+    if (!dbPromise) dbPromise = new Promise((res, rej) => {
       if (!window.indexedDB) { rej(new Error('no indexedDB')); return; }
       const r = indexedDB.open(DB, 1);
       r.onupgradeneeded = () => r.result.createObjectStore(STORE);
-      r.onsuccess = () => res(r.result);
+      r.onsuccess = () => {
+        const db = r.result;
+        db.onversionchange = () => { db.close(); dbPromise = null; };
+        db.onclose = () => { dbPromise = null; };
+        res(db);
+      };
       r.onerror = () => rej(r.error);
-    });
+      r.onblocked = () => rej(new Error('indexedDB blocked'));
+    }).catch((e) => { dbPromise = null; throw e; });
+    return dbPromise;
   }
-  async function cacheGet() {
+  /** פעולה אחת על המאגר. fn מקבלת את ה-store ומחזירה בקשה (או כלום); התוצאה מגיעה בסיום הטרנזקציה. */
+  async function tx(mode, fn, fallback) {
     try {
       const db = await idb();
       return await new Promise((res) => {
-        const q = db.transaction(STORE).objectStore(STORE).get(KEY);
-        q.onsuccess = () => res(q.result || null);
-        q.onerror = () => res(null);
+        const t = db.transaction(STORE, mode);
+        const q = fn(t.objectStore(STORE));
+        t.oncomplete = () => res(q ? q.result : true);
+        t.onerror = t.onabort = () => res(fallback);
       });
-    } catch (e) { return null; }
+    } catch (e) { dbPromise = null; return fallback; }
   }
-  async function cachePut(buf) {
-    try {
-      const db = await idb();
-      await new Promise((res) => {
-        const t = db.transaction(STORE, 'readwrite');
-        t.objectStore(STORE).put(buf, KEY);
-        t.oncomplete = res; t.onerror = res; t.onabort = res;
-      });
-    } catch (e) { /* בלי מטמון — יורד שוב בפעם הבאה */ }
-  }
-  M.clearCache = async () => {
-    try { const db = await idb(); await new Promise((r) => { const t = db.transaction(STORE, 'readwrite'); t.objectStore(STORE).delete(KEY); t.oncomplete = r; t.onerror = r; }); } catch (e) { /* */ }
-  };
-  M.isCached = async () => !!(await cacheGet());
+  const cacheGet = () => tx('readonly', (st) => st.get(KEY), null).then((v) => v || null);
+  const cachePut = (buf) => tx('readwrite', (st) => { st.put(buf, KEY); }, false);
+  M.clearCache = () => tx('readwrite', (st) => { st.delete(KEY); }, false);
+  M.isCached = () => tx('readonly', (st) => (st.getKey ? st.getKey(KEY) : st.count(KEY)), null).then((v) => v != null && v !== 0);
   /** גרסה מלאה: המודל ארוז בתוסף (אין צורך בהורדה) */
   M.isEmbedded = () => !!(window.__MK_EMBED__ && window.__MK_EMBED__.n);
 
@@ -102,17 +103,19 @@
   function loadAssets(stage) {
     if (!assetsPromise) assetsPromise = (async () => {
       let buf = await cacheGet();
+      let a = null;
+      if (buf) { try { a = parseContainer(buf); } catch (e) { await M.clearCache(); buf = null; } } // מטמון פגום: מורידים שוב
       if (!buf) {
         try { buf = await embedded(stage).catch(() => null) || await download(stage); }
         catch (e) {
           const err = new Error(PV.t('לא ניתן להוריד את מודל כתב היד ({r}). אפשר להוריד אותו ידנית ולבחור אותו בהגדרות ← OCR.', { r: PV.errMsg(e) }));
           err.code = 'mishkefet.model'; throw err;
         }
-        parseContainer(buf);
+        a = parseContainer(buf);
         await cachePut(buf);
       }
       stage(PV.t('מכין את מנוע כתב היד...'));
-      const a = parseContainer(buf), rt = window.__MK_RT__;
+      const rt = window.__MK_RT__;
       return { wasm: a.wasm, model: a.model, lm: a.lm, words: new TextDecoder().decode(a.words),
         code: new TextDecoder().decode(b64(rt.code)), glue: b64(rt.glue), chars: rt.chars };
     })().catch((e) => { assetsPromise = null; throw e; });
