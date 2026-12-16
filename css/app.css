@@ -837,3 +837,12 @@ body.toolbar-hidden .tb-toggle svg { transform: rotate(180deg); }
 
 /* 6.3.0 (#99): חילוץ וזיהוי בשני כפתורים נפרדים בסרגל — הבורר בתוך התפריט מיותר */
 #ocr-mode { display: none; }
+
+/* 6.4.0 (#122): התוכן שלי */
+.mytoc-bar .mytoc-add { flex: 1; min-width: 0; padding-inline: 0.9em; }
+.mytoc-form { display: flex; flex-direction: column; gap: 0.5em; padding: 0.6em; margin-bottom: 0.4em; border-radius: var(--radius-md); background: var(--color-surface); border: 1px solid var(--color-outline-variant); }
+.mytoc-sub { display: flex; align-items: center; gap: 0.45em; font-size: 0.88em; color: var(--color-on-surface-variant); cursor: pointer; }
+.mytoc-btns { display: flex; gap: 0.5em; justify-content: flex-end; }
+.mytoc-btns .btn { padding: 0.4em 1em; }
+.mytoc-item .li-sub { font-size: 0.8em; color: var(--color-on-surface-variant); }
+.mytoc-item.sub { padding-inline-start: 1.7em; }
