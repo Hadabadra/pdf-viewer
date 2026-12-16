@@ -949,6 +949,7 @@
     const tocEl = $('toc');
     tocEl.innerHTML = '';
     $('toc-empty').hidden = false;
+    if (V.doc && V.doc.kind === 'text') return buildHeadingsToc(tocEl);
     if (!V.doc || V.doc.kind !== 'pdf') return false;
     const pdf = V.doc.pdf, gen = V.gen;
     let outline = null;
@@ -1005,6 +1006,35 @@
     $('toc-empty').hidden = true;
     return true;
   };
+
+  // #122: קובצי Word (וגם EPUB/PowerPoint) — הכותרות שבקובץ הן תוכן העניינים
+  function buildHeadingsToc(tocEl) {
+    const heads = Array.from(pagesEl.querySelectorAll('.doc-h, .doc-part')).slice(0, 2000);
+    if (!heads.length) return false;
+    heads.forEach((el) => {
+      const lvl = el.classList.contains('doc-part') ? 0 : Math.max(0, parseInt(el.tagName.slice(1), 10) - 2);
+      const li = document.createElement('li');
+      const row = document.createElement('div');
+      row.className = 'list-item toc-item';
+      row.tabIndex = 0;
+      if (lvl) row.style.paddingInlineStart = (0.6 + lvl * 1.1) + 'em';
+      const txt = document.createElement('span');
+      txt.className = 'li-text';
+      const title = document.createElement('span');
+      title.className = 'li-title';
+      title.textContent = (el.textContent || '').replace(/\u200b/g, '').trim() || '—';
+      title.title = title.textContent;
+      txt.appendChild(title);
+      row.appendChild(txt);
+      const go = () => el.scrollIntoView({ block: 'start' });
+      row.addEventListener('click', go);
+      row.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
+      li.appendChild(row);
+      tocEl.appendChild(li);
+    });
+    $('toc-empty').hidden = true;
+    return true;
+  }
 
   // ── אירועי גלילה ושינוי גודל ──────────────────────────────────────────
   let scrollRaf = 0;

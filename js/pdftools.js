@@ -345,5 +345,5 @@
     PV.hydrateIcons(item);
     item.addEventListener('click', async () => { PV.closePopovers(); await render(); if (PV.openOverlay) PV.openOverlay('pdftools'); });
   }
-  PV.pdftools = { tools: TOOLS, parsePages, render };
+  PV.pdftools = { tools: TOOLS, parsePages, render, save, curBytes };
 })();

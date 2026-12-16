@@ -150,7 +150,23 @@
       </div>
       <div class="tab-panels">
         <div class="tab-panel" data-panel="pages" hidden><div class="thumbs" id="thumbs"></div><div class="panel-empty" id="thumbs-empty">אין מסמך פתוח</div></div>
-        <div class="tab-panel" data-panel="toc" hidden><ul class="list" id="toc"></ul><div class="panel-empty" id="toc-empty">למסמך הזה אין תוכן עניינים</div></div>
+        <!-- 6.4.0 (#122): ״התוכן שלי״ — פרקים שהמשתמש מוסיף לכל קובץ, ושמירתם בתוך עותק PDF -->
+        <div class="tab-panel" data-panel="toc" hidden>
+          <div class="folders-bar mytoc-bar">
+            <button class="btn mytoc-add" id="mytoc-add" title="הוספת פרק לתוכן העניינים, במקום שבו אתם נמצאים עכשיו בקובץ" disabled><i data-icon="add"></i><span>הוספת פרק כאן</span></button>
+            <button class="icon-btn folders-add" id="mytoc-save" title="שמירת עותק PDF שהפרקים שהוספתם כתובים בתוכו (נפתח עם תוכן העניינים גם בתוכנות אחרות)" hidden><i data-icon="save"></i></button>
+          </div>
+          <form class="mytoc-form" id="mytoc-form" hidden>
+            <div class="search-field"><input type="text" id="mytoc-title" placeholder="שם הפרק…" aria-label="שם הפרק" autocomplete="off" maxlength="200"></div>
+            <label class="mytoc-sub"><input type="checkbox" id="mytoc-sub"><span>סעיף משנה (מתחת לפרק שלפניו)</span></label>
+            <div class="mytoc-btns"><button type="submit" class="btn filled" id="mytoc-ok">שמירה</button><button type="button" class="btn" id="mytoc-cancel">ביטול</button></div>
+          </form>
+          <div class="section-label" id="mytoc-label" hidden><i data-icon="bookmark"></i><span class="grow">התוכן שלי</span></div>
+          <ul class="list" id="mytoc"></ul>
+          <div class="section-label" id="toc-label" hidden><i data-icon="text_number_list_rtl"></i><span class="grow">תוכן העניינים שבקובץ</span></div>
+          <ul class="list" id="toc"></ul>
+          <div class="panel-empty" id="toc-empty">למסמך הזה אין תוכן עניינים. אפשר להוסיף פרקים בכפתור ״הוספת פרק כאן״.</div>
+        </div>
         <div class="tab-panel" data-panel="files">
           <div class="folders-bar">
             <div class="search-field"><i data-icon="s_search"></i><input type="text" id="folders-search" placeholder="חיפוש בכל התיקיות…" aria-label="חיפוש בכל התיקיות" autocomplete="off"></div>
@@ -439,7 +455,12 @@
       </div>
       <div class="card" id="whats-new">
         <h3><i data-icon="add"></i>מה חדש</h3>
-                        <span class="version-tag" data-t-skip>6.3.7</span>
+                                <span class="version-tag" data-t-skip>6.4.0</span>
+        <ul>
+          <li><b>תוכן עניינים לקבצים אישיים</b> (<a href="#" data-url="https://github.com/Hadabadra/pdf-viewer/issues/122">#122</a>): בלשונית ״תוכן העניינים״ יש עכשיו כפתור ״הוספת פרק כאן״ — רושמים שם לפרק במקום שבו אתם נמצאים בקובץ (אפשר גם סעיף משנה), ומשם קופצים אליו בלחיצה. הפרקים נשמרים לכל קובץ בנפרד, וב-PDF אפשר לשמור עותק שהפרקים כתובים בתוכו, כך שתוכן העניינים נפתח גם בתוכנות אחרות.</li>
+          <li><b>תוכן עניינים אוטומטי לקובצי Word</b> (<a href="#" data-url="https://github.com/Hadabadra/pdf-viewer/issues/122">#122</a>): הכותרות שבקובץ (וגם ב-EPUB ובמצגות) מוצגות כתוכן עניינים שאפשר לקפוץ בו.</li>
+        </ul>
+<span class="version-tag" data-t-skip>6.3.7</span>
         <ul>
           <li><b>כתובת להורדת מודל כתב היד</b> (<a href="#" data-url="https://github.com/Hadabadra/pdf-viewer/issues/117">#117</a>): בהגדרות ← OCR, ליד ״מודל כתב יד (משקפת)״ — הכתובת גלויה, עם כפתורי ״העתקת הכתובת״ ו״פתיחה בדפדפן״, למי שההורדה האוטומטית לא עובדת אצלו.</li>
           <li><b>״כל הזכויות שמורות״ גם בתוסף עצמו</b> (<a href="#" data-url="https://github.com/Hadabadra/pdf-viewer/issues/118">#118</a>): בחלונית ״אודות״, עם קישור לדף התוסף בחנות ולגיטהאב.</li>
@@ -892,5 +913,6 @@
 <script src="./js/bookmarks.js"></script>
 <script src="./js/openwith.js"></script>
 <script src="./js/pdftools.js"></script>
+<script src="./js/mytoc.js"></script>
 </body>
 </html>
