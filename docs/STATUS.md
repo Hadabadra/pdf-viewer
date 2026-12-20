@@ -19,6 +19,9 @@
 
 ## בקשות פיצ׳ר פתוחות
 
+* גרסה מלאה עם כל המודלים מחוץ לחנות, וקישור קבוע אליה מתוך התוסף — [#125](https://github.com/Hadabadra/pdf-viewer/issues/125). דורש שינוי ב-`.github/workflows/publish.yml` (עותק בשם קבוע `pdfviewer-full.otzplugin` ב-Release) לפני שהכפתור בתוסף יכול להצביע עליו. נשאר פתוח (20/12/2026).
+* ספרה בודדת בכתב רש״י (למשל ״ושם 6״) עדיין עלולה להיקרא כאות — מ-6.4.2 מודל העברית עוזר לרוב הספרות ([#129](https://github.com/Hadabadra/pdf-viewer/issues/129)). שיפור נוסף דורש אימון מודל רש״י עם ספרות.
+
 * זיהוי כתב יד עברי מדויק עם מודל שמותקן מראש — [#119](https://github.com/Hadabadra/pdf-viewer/issues/119), [#120](https://github.com/Hadabadra/pdf-viewer/issues/120). מודל משקפת (58MB) גדול ממגבלת החנות, ולכן הוא יורד בשימוש הראשון; גרסה ״מלאה״ עם המודל נמצאת ב-Release. נשאר פתוח (16/12/2026).
 * עריכת PDF (הוספת טקסט, מחיקה וסידור עמודים) — בקשה מ-[#102](https://github.com/Hadabadra/pdf-viewer/issues/102). טרם נבדקה היתכנות.
 
