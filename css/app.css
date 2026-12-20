@@ -542,7 +542,7 @@ kbd {
 }
 .overlay-scrim.open { opacity: 1; pointer-events: auto; }
 .overlay-panel {
-  position: fixed; top: 10px; bottom: 12px; inset-inline-end: 10px; width: min(26em, calc(100vw - 20px));
+  position: fixed; top: 10px; bottom: 12px; inset-inline-end: 10px; width: min(var(--overlay-w, 26em), calc(100vw - 20px));
   background: color-mix(in srgb, var(--color-secondary) 10%, var(--color-surface));
   border-radius: var(--radius-xl); box-shadow: var(--shadow-3); z-index: 101;
   display: flex; flex-direction: column; overflow: hidden;
@@ -834,6 +834,18 @@ body.toolbar-hidden .tb-toggle svg { transform: rotate(180deg); }
 .color-picker-field input:focus { outline: none; border-color: var(--color-primary); }
 /* 6.1.0: כפתורי מודל כתב היד בשורת ההגדרות */
 .row-actions { display: flex; gap: 0.5em; flex-wrap: wrap; }
+/* 6.4.2 (#128): שורה עם הסבר ארוך וכפתורים — ההסבר ברוחב מלא, והכפתורים מתחתיו */
+.setting-row.stacked { flex-direction: column; align-items: stretch; gap: 0.5em; }
+.setting-row.stacked .row-actions { justify-content: flex-start; }
+.mk-url { display: block; margin-top: 0.3em; word-break: break-all; font-size: 0.85em; }
+/* 6.4.2 (#128): שינוי רוחב חלון ההגדרות בגרירה של הקצה הפנימי */
+.overlay-resize {
+  position: absolute; inset-block: 0; inset-inline-start: 0; width: 0.5em; z-index: 2;
+  cursor: ew-resize; touch-action: none; border-radius: var(--radius-xl);
+}
+.overlay-resize:hover, .overlay-resize:focus-visible, .overlay-resize.dragging {
+  background: color-mix(in srgb, var(--color-primary) 25%, transparent); outline: none;
+}
 
 /* 6.3.0 (#99): חילוץ וזיהוי בשני כפתורים נפרדים בסרגל — הבורר בתוך התפריט מיותר */
 #ocr-mode { display: none; }

@@ -145,6 +145,7 @@
     noPageGap: false,       // 5.18.0: true = העמודים צמודים לגמרי (בלי רווח ביניהם, גם אנכית וגם בין שני עמודים בשורה); ברירת מחדל: כבוי — יש רווח
     showFocusFrame: true,   // 5.18.0: מסגרת סביב העמוד שבפוקוס בתצוגת שני עמודים (ברירת מחדל: מוצגת, כמו ב-5.17.0)
     pageColor: null,        // צבע העמוד (#rrggbb), או null = ברירת מחדל (בלי שינוי) — ראו js/pagecolor.js
+    overlayWidth: null,     // 6.4.2 (#128): רוחב חלון ההגדרות ב-em (נקבע בגרירה), או null = הרוחב הרגיל
   };
   PV.loadSettings = async function () {
     const saved = await PV.store.get('settings', null);

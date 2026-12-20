@@ -239,6 +239,7 @@
 
 <div class="overlay-scrim" id="overlay-scrim"></div>
 <div class="overlay-panel" id="overlay" role="dialog" aria-modal="true">
+  <div class="overlay-resize" id="overlay-resize" role="separator" aria-orientation="vertical" tabindex="0" title="גרירה לשינוי רוחב החלון (לחיצה כפולה: חזרה לרוחב הרגיל)"></div>
   <div class="overlay-head">
     <h2 id="overlay-title">הגדרות</h2>
     <button class="icon-btn" id="overlay-close" title="סגירה"><i data-icon="dismiss"></i></button>
@@ -371,10 +372,10 @@
             <option value="snip" id="opt-ocr-snip">מנוע Windows (דרך הגשר)</option>
             <option value="mishkefet">כתב יד — משקפת (המודל יורד פעם אחת)</option>
           </select></div>
-        <div class="setting-row" id="row-mishkefet"><div class="sr-text"><b>מודל כתב יד (משקפת)</b><span id="mk-status">מודל לזיהוי כתב יד עברי. יורד פעם אחת מ-GitHub בשימוש הראשון ונשמר במחשב. בלי רשת — אפשר להוריד את הקובץ ולבחור אותו כאן.</span></div>
+        <div class="setting-row stacked" id="row-mishkefet"><div class="sr-text"><b>מודל כתב יד (משקפת)</b><span id="mk-status">מודל לזיהוי כתב יד עברי. יורד פעם אחת מ-GitHub בשימוש הראשון ונשמר במחשב. בלי רשת — אפשר להוריד את הקובץ ולבחור אותו כאן.</span></div>
           <div class="row-actions"><button class="btn compact" id="mk-pick">בחירת קובץ מודל</button><button class="btn compact" id="mk-clear">מחיקת המודל השמור</button></div></div>
         <!-- 6.3.7 (#117): כתובת הורדת מודל כתב היד — להעתקה או לפתיחה בדפדפן, למי שההורדה האוטומטית לא עובדת אצלו (סינון/ללא רשת) -->
-        <div class="setting-row" id="row-mishkefet-url"><div class="sr-text"><b>כתובת להורדת מודל כתב היד</b><span>אם ההורדה האוטומטית לא עובדת (סינון, מחשב בלי רשת): מורידים את הקובץ מהכתובת הזו במחשב אחר או בדפדפן, ובוחרים אותו למעלה ב״בחירת קובץ מודל״.</span><code id="mk-url" dir="ltr" data-t-skip style="display:block;margin-top:.3em;word-break:break-all;font-size:.85em"></code></div>
+        <div class="setting-row stacked" id="row-mishkefet-url"><div class="sr-text"><b>כתובת להורדת מודל כתב היד</b><span>אם ההורדה האוטומטית לא עובדת (סינון, מחשב בלי רשת): מורידים את הקובץ מהכתובת הזו במחשב אחר או בדפדפן, ובוחרים אותו למעלה ב״בחירת קובץ מודל״.</span><code id="mk-url" class="mk-url" dir="ltr" data-t-skip></code></div>
           <div class="row-actions"><button class="btn compact" id="mk-url-copy">העתקת הכתובת</button><button class="btn compact" id="mk-url-open">פתיחה בדפדפן</button></div></div>
         <div class="setting-row" id="row-rashi-model"><div class="sr-text"><b>מנוע זיהוי כתב רש"י</b><span>מודל Tesseract לכתב רש"י (בחירת "רש"י" בתפריט הזיהוי). מדויק: זיהוי טוב יותר ואיטי יותר · מהיר: קטן ומהיר יותר, פחות מדויק</span></div>
           <select class="select" id="set-rashi-model">

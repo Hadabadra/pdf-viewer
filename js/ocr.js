@@ -54,6 +54,7 @@
   const isRashiLang = (l) => /rashi/i.test(l.code);
   // רש"י: heb_rashi = מדויק (best), heb_rashi_fast = מהיר. עברית: מדויק = heb_best (קובץ), מהיר = heb (מובנה בתוך מנוע ה-OCR)
   const RASHI_FILES = { best: 'heb_rashi', fast: 'heb_rashi_fast' };
+  O.DIGITS_HELPER = 'heb';   // 6.4.2 (#129): מודל עזר לספרות בכתב רש"י (המודל העברי המהיר שמובנה במנוע)
   const rashiKey = () => (PV.settings.rashiModel === 'fast' ? 'fast' : 'best');
   const hebKey = () => (PV.settings.ocrEngine === 'tesseract-fast' ? 'fast' : 'best');
   const mName = (k) => PV.t(k === 'fast' ? 'מהיר' : 'מדויק');
@@ -188,7 +189,12 @@
         assets[useCode + '.traineddata'] = b64;
         codes.push(useCode);
       };
-      if (kind === 'rashi') await addRashi(rashiPart());
+      if (kind === 'rashi') {
+        await addRashi(rashiPart());
+        // 6.4.2 (#129): מודלי רש"י לא אומנו על ספרות, ולכן 7 נקרא ד, 8 נקרא ל/ש וכן הלאה. מודל העברית המהיר (מובנה, בלי טעינה נוספת)
+        // נוסף כשפה שנייה: Tesseract בוחר לכל מילה את המודל שבטוח בה יותר — ספרות חוזרות, וטקסט רש"י נשאר כמו שהיה.
+        if (O.DIGITS_HELPER && codes.indexOf(O.DIGITS_HELPER) < 0 && assets[O.DIGITS_HELPER + '.traineddata']) codes.push(O.DIGITS_HELPER);
+      }
       else if (kind === 'mixed') { await addHeb(hebPart()); await addRashi(rashiPart()); }   // העברית ראשונה: שפה ראשית
       else await addHeb(hebPart());
       const assetsJs = 'self.__OTZ_OCR_B64__ = ' + JSON.stringify(assets) + ';\n';
