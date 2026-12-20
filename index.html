@@ -218,6 +218,7 @@
     <aside class="textpanel" id="textpanel" hidden>
       <div class="panel-header">
         <div class="panel-title"><b id="text-title">טקסט</b><small id="text-sub" data-t-skip></small></div>
+        <button class="icon-btn small" data-tact="find" title="חיפוש והחלפה בטקסט (Ctrl+F)"><i data-icon="search"></i></button>
         <button class="icon-btn small" id="btn-close-panel" title="סגירה"><i data-icon="dismiss"></i></button>
       </div>
       <div class="panel-tools">
@@ -228,8 +229,22 @@
         <button class="icon-btn small" data-tact="docx" title="ייצוא לקובץ Word (docx)…"><i data-icon="word_doc"></i></button>
         <button class="icon-btn small" data-tact="search" title="חיפוש הטקסט המסומן בספרייה של אוצריא"><i data-icon="book_search"></i></button>
         <button class="icon-btn small" data-tact="joinlines" title="החלפת כל מעברי השורה ברווח (טקסט רציף)"><i data-icon="join_lines"></i></button>
-        <button class="icon-btn small" data-tact="edit" title=""עריכת הטקסט (לתיקון שגיאות OCR)"><i data-icon="document_text"></i></button>
+        <button class="icon-btn small" data-tact="edit" title="עריכת הטקסט (לתיקון שגיאות OCR)"><i data-icon="document_text"></i></button>
         <button class="icon-btn small" data-tact="clear" title="ניקוי"><i data-icon="delete"></i></button>
+      </div>
+      <div class="text-find" id="text-find" hidden>
+        <div class="tf-row">
+          <input class="tf-input" id="tf-q" type="text" placeholder="חיפוש בטקסט…" aria-label="חיפוש בטקסט">
+          <span class="tf-count" id="tf-count" data-t-skip></span>
+          <button class="icon-btn small" id="tf-prev" title="התוצאה הקודמת (Shift+Enter)"><i data-icon="chevron_up"></i></button>
+          <button class="icon-btn small" id="tf-next" title="התוצאה הבאה (Enter)"><i data-icon="chevron_down"></i></button>
+          <button class="icon-btn small" id="tf-close" title="סגירה (Esc)"><i data-icon="dismiss"></i></button>
+        </div>
+        <div class="tf-row">
+          <input class="tf-input" id="tf-r" type="text" placeholder="החלפה ב…" aria-label="החלפה ב…">
+          <button class="btn compact" id="tf-replace" disabled>החלפה</button>
+          <button class="btn compact" id="tf-replace-all" disabled>החלפת הכול</button>
+        </div>
       </div>
       <div class="text-output" id="text-output" data-empty="כאן יופיע הטקסט שחולץ מהמסמך — מהשכבה המוטבעת או מ-OCR."></div>
       <div class="panel-footer" id="text-footer" data-t-skip></div>
@@ -907,6 +922,7 @@
 <script src="./vendor/mishkefet-runtime.js"></script>
 <script src="./js/mishkefet.js"></script>
 <script src="./js/ocr.js"></script>
+<script src="./js/textfind.js"></script>
 <script src="./js/pdftext.js"></script>
 <script src="./js/files.js"></script>
 <script src="./js/searchable.js"></script>

@@ -485,6 +485,21 @@ kbd {
 }
 .text-output:empty::before { content: attr(data-empty); color: var(--color-on-surface-variant); font-family: var(--font-ui); font-size: 0.75em; }
 .text-output[contenteditable="true"] { background: var(--color-surface-container-lowest); }
+/* 6.4.2 (#130): חיפוש והחלפה בחלונית הטקסט */
+.text-find { display: flex; flex-direction: column; gap: 0.3em; padding: 0.4em 0.5em; border-bottom: 1px solid var(--color-outline-variant); flex-shrink: 0; }
+.text-find[hidden] { display: none; }
+.tf-row { display: flex; align-items: center; gap: 0.25em; }
+.tf-input {
+  flex: 1; min-width: 0; padding: 0.35em 0.6em;
+  border: 1.5px solid var(--color-outline); border-radius: var(--radius-sm);
+  background: var(--color-surface); color: var(--color-on-surface);
+  font-family: var(--font-ui); font-size: 0.9em; outline: none;
+}
+.tf-input:focus { border-color: var(--color-primary); }
+.tf-count { font-size: 0.78em; font-weight: 600; color: var(--color-on-surface-variant); min-width: 3.5em; text-align: center; white-space: nowrap; }
+.tf-row .btn.compact { flex-shrink: 0; }
+::highlight(pv-tf) { background-color: color-mix(in srgb, var(--color-tertiary) 30%, transparent); }
+::highlight(pv-tf-cur) { background-color: color-mix(in srgb, var(--color-primary) 45%, transparent); color: var(--color-on-surface); }
 .panel-footer { padding: 0.35em 0.8em; font-size: 0.78em; color: var(--color-on-surface-variant); border-top: 1px solid var(--color-outline-variant); flex-shrink: 0; display: flex; gap: 0.8em; }
 
 @media (max-width: 900px) {

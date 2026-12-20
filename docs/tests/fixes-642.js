@@ -1,6 +1,6 @@
 /*
- * בדיקות רגרסיה ל-6.4.2: #127 (״לא נמצא״ בכפתור ה-PDF שבקורא), #128 (שורות ההגדרות של מודל כתב היד, רוחב החלון)
- * ו-#129 (ספרות בכתב רש"י). לא נארז לתוסף (docs/ ב-.otzignore).
+ * בדיקות רגרסיה ל-6.4.2: #127 (״לא נמצא״ בכפתור ה-PDF שבקורא), #128 (שורות ההגדרות של מודל כתב היד, רוחב החלון),
+ * #129 (ספרות בכתב רש"י) ו-#130 (חיפוש והחלפה בחלונית הטקסט). לא נארז לתוסף (docs/ ב-.otzignore).
  * הרצה:  cd docs/tests && npm ci && node fixes-642.js
  * jsdom + אוצריא מדומה + pdf.js מדומה + Tesseract מדומה. לא מריץ OCR אמיתי.
  */
@@ -163,7 +163,40 @@ const TB_OPEN = 'chadbedera-open-book-file';
     await check('#129: בעברית רגילה המנוע לא משתנה', () => {
       assert.strictEqual(langs[langs.length - 1], 'heb_best');
     });
-    await check('#128/#129: אין שגיאות JS לא צפויות', () => assert.deepStrictEqual(D.jsErrors, []));
+    // ── #130: חיפוש והחלפה בחלונית הטקסט ──
+    const TF = w.PV.textFind, q = d.getElementById('tf-q'), r = d.getElementById('tf-r');
+    w.PV.ocr.show('בְּרֵאשִׁית בָּרָא אֱלֹהִים\nורוח אלהים מרחפת\nסימן ד סעיף ל', { title: 'טקסט', source: 'ocr' });
+    TF.open();
+    q.value = 'אלהים'; q.dispatchEvent(new w.Event('input'));
+    await check('#130: החיפוש בחלונית הטקסט מוצא גם מילה עם ניקוד, ומונה את התוצאות', () => {
+      assert(!d.getElementById('text-find').hidden, 'פס החיפוש לא נפתח');
+      assert.strictEqual(TF.matches.length, 2);
+      assert.strictEqual(d.getElementById('tf-count').textContent, '1/2');
+      TF.step(1);
+      assert.strictEqual(d.getElementById('tf-count').textContent, '2/2');
+      TF.step(1);
+      assert.strictEqual(d.getElementById('tf-count').textContent, '1/2', 'אחרי האחרונה חוזרים לראשונה');
+    });
+    q.value = 'ד'; q.dispatchEvent(new w.Event('input'));
+    r.value = '7';
+    await check('#130: ״החלפה״ מחליפה את התוצאה הנוכחית, והטקסט הערוך נשמר בחלונית', () => {
+      assert.strictEqual(TF.matches.length, 1);
+      TF.replace();
+      assert(/סימן 7 סעיף ל/.test(w.PV.ocr.getRawText()), w.PV.ocr.getRawText());
+      assert.strictEqual(TF.matches.length, 0);
+    });
+    w.PV.ocr.show('א ב א ב א', { title: 'טקסט', source: 'ocr' });
+    await wait(250);
+    q.value = 'א'; q.dispatchEvent(new w.Event('input'));
+    r.value = 'ג';
+    await check('#130: ״החלפת הכול״ מחליפה כל מופע', () => {
+      assert.strictEqual(TF.matches.length, 3);
+      assert.strictEqual(TF.replaceAll(), 3);
+      assert.strictEqual(w.PV.ocr.getRawText(), 'ג ב ג ב ג');
+    });
+    d.getElementById('tf-q').dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await check('#130: Esc סוגר את פס החיפוש', () => assert(d.getElementById('text-find').hidden));
+    await check('#128/#129/#130: אין שגיאות JS לא צפויות', () => assert.deepStrictEqual(D.jsErrors, []));
   }
 
   let fail = 0;

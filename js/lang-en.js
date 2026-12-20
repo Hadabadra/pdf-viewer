@@ -632,4 +632,11 @@ window.PV_LANG_EN = {
   'הספר "{n}" נפתח מספרייה מקוונת, ואין לאוצריא קובץ PDF שלו במחשב שאפשר להעביר לתוסף. אם שמרתם את הקובץ במחשב — פתחו אותו ב״פתיחת קובץ״.': 'The book "{n}" was opened from an online library, so Otzaria has no PDF file of it on this computer to pass to the plugin. If you saved the file on your computer, open it with "Open file".',
   'אוצריא לא מצאה את קובץ ה-PDF של "{n}" (אולי הקובץ הוזז או נמחק, או שהספרייה עוד מתעדכנת). אפשר לפתוח את הקובץ ישירות ב״פתיחת קובץ״.': 'Otzaria could not find the PDF file of "{n}" (it may have been moved or deleted, or the library is still updating). You can open the file directly with "Open file".',
   'גרירה לשינוי רוחב החלון (לחיצה כפולה: חזרה לרוחב הרגיל)': 'Drag to resize this panel (double-click: back to the normal width)',
+  'חיפוש והחלפה בטקסט (Ctrl+F)': 'Find and replace in the text (Ctrl+F)',
+  'חיפוש בטקסט…': 'Find in text…',
+  'חיפוש בטקסט': 'Find in text',
+  'החלפה ב…': 'Replace with…',
+  'החלפה': 'Replace',
+  'החלפת הכול': 'Replace all',
+  'הוחלפו {n} מופעים': '{n} occurrences replaced',
 };
