@@ -42,6 +42,9 @@
     }));
   }
   O.getLanguages = () => idb('readonly', (s) => s.getAll()).then((r) => r || [], () => []);
+  // 6.4.2 (#98 T22): רשימת השמות בלבד (בלי ה-base64 של המודלים), ומודל יחיד לפי שם — במקום לקרוא את כל המודלים כדי להציג רשימה
+  O.getLanguageCodes = () => idb('readonly', (s) => s.getAllKeys()).then((r) => Array.from(r || [], String), () => []);
+  O.getLanguage = (code) => idb('readonly', (s) => s.get(code)).then((r) => (r && r.b64 ? r : null), () => null);
   O.addLanguage = (code, b64) => idb('readwrite', (s) => s.put({ code, b64 }));
   O.removeLanguage = (code) => idb('readwrite', (s) => s.delete(code));
   let workerGen = 0;   // 6.3.0 (#98 T07): דור אתחול
@@ -54,6 +57,11 @@
   const isRashiLang = (l) => /rashi/i.test(l.code);
   // רש"י: heb_rashi = מדויק (best), heb_rashi_fast = מהיר. עברית: מדויק = heb_best (קובץ), מהיר = heb (מובנה בתוך מנוע ה-OCR)
   const RASHI_FILES = { best: 'heb_rashi', fast: 'heb_rashi_fast' };
+  // 6.4.2 (#98 T23): מבקשים מ-Tesseract רק את הפלט שבשימוש. ברירת המחדל של tesseract.js 5 מחזירה גם blocks (כל מילה ותו עם
+  // החלופות שלהם), HOCR ו-TSV — עשרות KB עד MB לכל עמוד שעוברים מה-worker ונזרקים. זיהוי טקסט צריך רק text; שכבת OCR רק blocks.
+  O.OUT_TEXT = { text: true, blocks: false, hocr: false, tsv: false };
+  O.OUT_WORDS = { text: false, blocks: true, hocr: false, tsv: false };
+  O.DIGITS_HELPER = 'heb';   // 6.4.2 (#129): מודל עזר לספרות בכתב רש"י (המודל העברי המהיר שמובנה במנוע)
   const rashiKey = () => (PV.settings.rashiModel === 'fast' ? 'fast' : 'best');
   const hebKey = () => (PV.settings.ocrEngine === 'tesseract-fast' ? 'fast' : 'best');
   const mName = (k) => PV.t(k === 'fast' ? 'מהיר' : 'מדויק');
@@ -113,7 +121,7 @@
   /** מודל רש"י זמין: הארוז בתוסף, או כזה שהמשתמש הוסיף ידנית */
   O.hasRashi = async () => {
     if (customRashi()) return true;
-    const user = await O.getLanguages().then((a) => a.some(isRashiLang), () => false);
+    const user = (await O.getLanguageCodes()).some((code) => isRashiLang({ code }));
     if (user) return true;
     try { return !!(await loadBundled(O.rashiCode())); } catch (e) { return false; }
   };
@@ -145,7 +153,7 @@
   };
 
   let progressHook = null;
-  const tagFor = (kind) => (kind === 'rashi' ? 'rashi:' + rashiPart() : (kind === 'mixed' ? 'mixed:' + hebPart() + ':' + rashiPart() : 'heb:' + hebPart()));
+  const tagFor = (kind) => (kind === 'rashi' || kind === 'rashi-pure' ? kind + ':' + rashiPart() : (kind === 'mixed' ? 'mixed:' + hebPart() + ':' + rashiPart() : 'heb:' + hebPart()));
   async function getWorker(kind) {
     kind = kind || scriptKind();
     const tag = tagFor(kind);   // מנוע נפרד לכל שילוב של מודלים
@@ -153,18 +161,18 @@
     if (workerPromises[tag]) return workerPromises[tag];
     workerPromises[tag] = (async () => {
       await loadBundle();
-      const extra = await O.getLanguages();
+      const userCodes = await O.getLanguageCodes();
       const assets = Object.assign({}, window.__OTZ_BASE_ASSETS_B64__);
       const codes = [];
-      const addCustom = (part) => {
-        const r = extra.find((l) => l.code === part.slice(2));
+      const addCustom = async (part) => {
+        const r = userCodes.indexOf(part.slice(2)) >= 0 ? await O.getLanguage(part.slice(2)) : null;
         if (!r) return false;   // הוסר מאז הבחירה — חוזרים למודל המובנה
         assets[r.code + '.traineddata'] = r.b64;
         codes.push(r.code);
         return true;
       };
       const addHeb = async (key) => {
-        if (key.indexOf('c-') === 0 && addCustom(key)) { usedHeb[tag] = key; return; }
+        if (key.indexOf('c-') === 0 && await addCustom(key)) { usedHeb[tag] = key; return; }
         if (key.indexOf('c-') === 0) key = hebKey();
         if (key === 'best') {
           const b64 = await loadBundled('heb_best');
@@ -173,7 +181,7 @@
         usedHeb[tag] = 'fast'; codes.push('heb');   // המהיר מובנה בתוך מנוע ה-OCR (גם גיבוי אם הקובץ המדויק לא נטען)
       };
       const addRashi = async (key) => {
-        if (key.indexOf('c-') === 0 && addCustom(key)) { usedRashi[tag] = key; return; }
+        if (key.indexOf('c-') === 0 && await addCustom(key)) { usedRashi[tag] = key; return; }
         if (key.indexOf('c-') === 0) key = rashiKey();
         usedRashi[tag] = key;
         const code = RASHI_FILES[key] || RASHI_FILES.best;
@@ -181,14 +189,21 @@
         let b64 = await loadBundled(code);
         let useCode = code;
         if (!b64) {
-          const r = extra.find((l) => l.code === code) || extra.find(isRashiLang);
+          const uc = userCodes.find((c) => c === code) || userCodes.find((c) => isRashiLang({ code: c }));
+          const r = uc ? await O.getLanguage(uc) : null;
           if (r) { b64 = r.b64; useCode = r.code; }
         }
         if (!b64) throw new Error(PV.t('מודל כתב רש"י לא נמצא — טעינת הקובץ מהתוסף נכשלה') + (bundledErr[code] ? ' (' + bundledErr[code] + ')' : ''));
         assets[useCode + '.traineddata'] = b64;
         codes.push(useCode);
       };
-      if (kind === 'rashi') await addRashi(rashiPart());
+      if (kind === 'rashi-pure') await addRashi(rashiPart());   // מעורב עם Windows: רש"י בלבד, כדי ששורות בכתב מרובע יישארו של Windows
+      else if (kind === 'rashi') {
+        await addRashi(rashiPart());
+        // 6.4.2 (#129): מודלי רש"י לא אומנו על ספרות, ולכן 7 נקרא ד, 8 נקרא ל/ש וכן הלאה. מודל העברית המהיר (מובנה, בלי טעינה נוספת)
+        // נוסף כשפה שנייה: Tesseract בוחר לכל מילה את המודל שבטוח בה יותר — ספרות חוזרות, וטקסט רש"י נשאר כמו שהיה.
+        if (O.DIGITS_HELPER && codes.indexOf(O.DIGITS_HELPER) < 0 && assets[O.DIGITS_HELPER + '.traineddata']) codes.push(O.DIGITS_HELPER);
+      }
       else if (kind === 'mixed') { await addHeb(hebPart()); await addRashi(rashiPart()); }   // העברית ראשונה: שפה ראשית
       else await addHeb(hebPart());
       const assetsJs = 'self.__OTZ_OCR_B64__ = ' + JSON.stringify(assets) + ';\n';
@@ -398,7 +413,7 @@
         if (await hybridOk()) {
           try {
             const lines = await hybridLines(source, onProgress);
-            O.lastRun = { engine: 'hybrid', rashiModel: usedRashi[tagFor('rashi')] || rashiPart() };
+            O.lastRun = { engine: 'hybrid', rashiModel: usedRashi[tagFor('rashi-pure')] || rashiPart() };
             return tidy(lines.map((l) => l.text).filter(Boolean).join('\n'));
           } catch (e) { noBridge = true; toastBridgeFailed(e); }
         } else if (await bridgeNotFound()) { noBridge = true; toastBridgeMissing(); } else warnNoDirect();   // 6.0.1: הגשר לא נמצא — הודעה ייעודית
@@ -423,7 +438,7 @@
     progressHook = onProgress || null;
     try {
       await w.setParameters({ tessedit_pageseg_mode: (ropts && ropts.psm) || '6' });
-      const { data } = await w.recognize(source);
+      const { data } = await w.recognize(source, {}, O.OUT_TEXT);
       return tidy(data.text);
     } finally { progressHook = null; }
   };
@@ -448,7 +463,7 @@
         const src = parts.length > 1 ? cropRect(canvas, { x0: x, y0: y, x1: x + parts[k].w, y1: y + parts[k].h }) : canvas;
         progressHook = onProgress ? (p) => onProgress((k + p) / parts.length) : null;
         await w.setParameters({ tessedit_pageseg_mode: (parts.length === 1 && pageLike(canvas) && !canvas._noSplit) ? '3' : '6' });
-        const { data } = await w.recognize(src);
+        const { data } = await w.recognize(src, {}, O.OUT_WORDS);
         const raw = [];
         if (Array.isArray(data.words) && data.words.length) raw.push(...data.words);
         else (data.blocks || []).forEach((bl) => (bl.paragraphs || []).forEach((p) => (p.lines || []).forEach((l) => (l.words || []).forEach((wd) => raw.push(wd)))));
@@ -504,7 +519,7 @@
   async function hybridLines(canvas, onProgress) {
     const win = await PV.bridge.ocrLayoutCanvas(canvas);
     if (onProgress) onProgress(0.3);
-    const rw = await tesseractWords(canvas, 'rashi', (p) => onProgress && onProgress(0.3 + p * 0.7));
+    const rw = await tesseractWords(canvas, 'rashi-pure', (p) => onProgress && onProgress(0.3 + p * 0.7));   // 6.4.2: בלי מודל העזר לספרות — הסף RASHI_MIN_CONF כויל על רש"י בלבד
     const used = new Set();
     const out = [];
     for (const ln of (win && win.lines) || []) {
@@ -714,6 +729,9 @@
   };
 
   /** מסמך שלם או טווח עמודים (opts.pages = [מספרי עמודים]): OCR, או רק הטקסט המוטבע. opts.engine = 'snip' | 'tesseract'. */
+  O.SHOW_EVERY_MS = 800;   // #98 T27: מרווח מינימלי בין עדכוני הביניים של חלונית הטקסט בריצה על מסמך שלם
+  /** החלונית מציגה עכשיו את המסמך הזה ובמצב עריכה — עדכון ביניים היה דורס את מה שהמשתמש מקליד */
+  const editingThis = (doc) => doc === V.doc && outEl.getAttribute('contenteditable') === 'true';
   O.processAll = async function (useOcr, opts) {
     if (!needPaged()) return;
     if (!(await O.requestStart())) return;
@@ -754,6 +772,7 @@
     PV.progress.show(PV.t('מכין…'), cancel);
     if (useOcr) PV.tryCall('ui.setUnsavedChanges', { hasChanges: true, message: PV.t('זיהוי הטקסט במסמך עדיין רץ') });
     const parts = [];
+    let acc = '', lastShow = 0;   // #98 T27: הטקסט המצטבר נבנה פעם אחת, בלי join של כל העמודים בכל עדכון
     const t0 = Date.now();
     const st0 = PV.bridge.stats ? { ...PV.bridge.stats } : null;
     O.lastRun = null;
@@ -788,10 +807,15 @@
           } finally { canvas.width = 0; canvas.height = 0; }
         }
         parts.push('— ' + PV.t('עמוד {n}', { n }) + ' —\n' + (text || PV.t('(אין טקסט)')));
-        if ((i + 1) % 3 === 0 || i + 1 === total) O.show(parts.join('\n\n'), { title, sub: label + ' · ' + (i + 1) + '/' + total, source: useOcr ? 'ocr' : 'embedded', quiet: true, doc: docAtStart });
+        acc += (acc ? '\n\n' : '') + parts[parts.length - 1];
+        // #98 T27: עדכון ביניים לכל היותר פעם ב-SHOW_EVERY_MS (ולא כל שלושה עמודים), ולא בזמן שהמשתמש עורך את החלונית
+        if (i + 1 < total && Date.now() - lastShow >= O.SHOW_EVERY_MS && !editingThis(docAtStart)) {
+          lastShow = Date.now();
+          O.show(acc, { title, sub: label + ' · ' + (i + 1) + '/' + total, source: useOcr ? 'ocr' : 'embedded', quiet: true, doc: docAtStart });
+        }
       }
       const secPerPage = parts.length ? (Date.now() - t0) / 1000 / parts.length : null;
-      O.show(parts.join('\n\n'), { title, sub: label + (useOcr && O.lastRun ? ' · ' + runLabel(secPerPage) + ' / ' + PV.t('עמוד') : ''), source: useOcr ? 'ocr' : 'embedded', doc: docAtStart });
+      O.show(acc, { title, sub: label + (useOcr && O.lastRun ? ' · ' + runLabel(secPerPage) + ' / ' + PV.t('עמוד') : ''), source: useOcr ? 'ocr' : 'embedded', doc: docAtStart });
       if (cancelled) PV.toast(PV.t('הופסק אחרי {n} עמודים', { n: parts.length }) + (inBackground() ? ' · «' + label + '»' : ''));
       else {
         PV.toast(PV.t('הושלם: {n} עמודים', { n: parts.length }) + (inBackground() ? ' · «' + label + '»' : '') + (useOcr ? (O.lastRun ? ' · ' + runLabel(secPerPage) : '') : ' · ' + PV.t('טקסט מוטבע')));
@@ -963,7 +987,8 @@
     updateFooter();
   };
   function updateFooter() {
-    const t = O.getText();
+    // #98 T27: נספר מהטקסט עצמו ולא מ-innerText, שמחייב חישוב פריסה של כל החלונית בכל עדכון
+    const t = view(rawText).replace(/\u00a0/g, ' ').trim();
     const words = t ? t.split(/\s+/).filter(Boolean).length : 0;
     $('text-footer').textContent = t ? PV.t('{w} מילים · {c} תווים', { w: words, c: t.length }) + (O.lastSource === 'ocr' ? ' · OCR' : '') : '';
   }

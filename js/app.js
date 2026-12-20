@@ -477,6 +477,7 @@
 
   // ── שכבת הגדרות / OCR / אודות ─────────────────────────────────────────
   function openOverlay(tab) {
+    if (PV.settings.overlayWidth) setOverlayWidth(PV.settings.overlayWidth, false);   // 6.4.2 (#128): הרוחב שנשמר
     $('overlay-scrim').classList.add('open');
     $('overlay').classList.add('open');
     showOverlayTab(tab || 'settings');
@@ -502,6 +503,56 @@
     openOverlay('searchable');
   }
   PV.openOverlay = openOverlay;
+
+  // 6.4.2 (#128): רוחב חלון ההגדרות — גרירה של הקצה הפנימי (או חצים במקלדת), נשמר בהגדרות; לחיצה כפולה מחזירה לרוחב הרגיל
+  const OVERLAY_W = { def: 26, min: 20, max: 80 };
+  function setOverlayWidth(em, save) {
+    const panel = $('overlay');
+    const v = Number(em);
+    if (!(v > 0)) { panel.style.removeProperty('--overlay-w'); PV.settings.overlayWidth = null; }
+    else {
+      const w = Math.round(Math.min(OVERLAY_W.max, Math.max(OVERLAY_W.min, v)) * 10) / 10;
+      panel.style.setProperty('--overlay-w', w + 'em');
+      PV.settings.overlayWidth = w;
+    }
+    if (save) PV.saveSettings();
+  }
+  PV.setOverlayWidth = setOverlayWidth;
+  (function bindOverlayResize() {
+    const handle = $('overlay-resize'), panel = $('overlay');
+    const emPx = () => parseFloat(getComputedStyle(panel).fontSize) || 16;
+    const isRtl = () => (document.documentElement.dir || 'rtl') !== 'ltr';
+    let drag = null;
+    handle.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      const r = panel.getBoundingClientRect();
+      drag = { id: e.pointerId, anchor: isRtl() ? r.left : r.right };
+      handle.classList.add('dragging');
+      try { handle.setPointerCapture(e.pointerId); } catch (er) { /* */ }
+    });
+    handle.addEventListener('pointermove', (e) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      const px = isRtl() ? e.clientX - drag.anchor : drag.anchor - e.clientX;
+      setOverlayWidth(px / emPx(), false);
+    });
+    const end = (e) => {
+      if (!drag || (e && e.pointerId !== drag.id)) return;
+      drag = null;
+      handle.classList.remove('dragging');
+      PV.saveSettings();
+    };
+    handle.addEventListener('pointerup', end);
+    handle.addEventListener('pointercancel', end);
+    handle.addEventListener('dblclick', () => setOverlayWidth(null, true));
+    handle.addEventListener('keydown', (e) => {
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      e.preventDefault();
+      const cur = panel.getBoundingClientRect().width / emPx();
+      const wider = isRtl() ? e.key === 'ArrowRight' : e.key === 'ArrowLeft';   // הקצה הפנימי זז לכיוון מרכז המסך
+      setOverlayWidth(cur + (wider ? 2 : -2), true);
+    });
+  })();
   $('overlay-scrim').addEventListener('click', closeOverlay);
   $('overlay-close').addEventListener('click', closeOverlay);
   document.querySelectorAll('[data-otab]').forEach((t) => t.addEventListener('click', () => showOverlayTab(t.dataset.otab)));
@@ -559,7 +610,7 @@
     chip(PV.t('עברית — מהיר (מובנה)'));
     chip(PV.t('רש"י — מדויק (מובנה)'));
     chip(PV.t('רש"י — מהיר (מובנה)'));
-    const langs = await O.getLanguages();
+    const langs = (await O.getLanguageCodes()).map((code) => ({ code }));   // 6.4.2 (#98 T22): רק השמות, בלי לקרוא את המודלים
     langs.forEach((l) => chip(l.code, async () => {
       await O.removeLanguage(l.code); await O.resetWorker();
       // מודל שהוסר ולא יכול להישאר נבחר
@@ -713,17 +764,33 @@
     if (!PV.granted || PV.granted.indexOf('navigation.write') >= 0) await PV.tryCall('plugin.openSelf', {});
   }
 
+  /** 6.4.2 (#127): זהות הספר מאירוע הקורא. אוצריא שולחת את המזהה היציב בשדה bookUid (לא currentBookUid), וגם את המקור
+   *  (currentSource). קודם נשלח רק id או שם הלשונית — ו-PDF שאין לו id (או ששם הלשונית שונה מהשם בקטלוג) הוחזר „לא נמצא״. */
+  function readerBookQuery(data) {
+    return {
+      bookUid: data.bookUid || data.currentBookUid || null,
+      id: data.currentId != null ? data.currentId : null,
+      bookId: data.currentBookId || data.currentBook || null,
+      type: data.currentType || 'pdf',
+      bookSource: data.currentSource || null,
+      name: data.currentBook,
+    };
+  }
   async function openBookFromReader(data) {
     const page = Number(data.currentIndex) > 0 ? Number(data.currentIndex) : 1;
-    const q = data.currentBookUid ? { bookUid: data.currentBookUid } : data.currentId != null ? { id: data.currentId } : { bookId: data.currentBookId };
-    q.type = data.currentType || 'pdf';
-    q.name = data.currentBook;
-    if (q.bookId === undefined && data.currentBookId) q.bookId = data.currentBookId;   // גיבוי לשחזור (השליחה ל-API נשארת לפי bookUid/id)
-    try { await Fs.openLibraryBook(q, data.context === 'reader-pdf' || q.type === 'pdf' ? page : undefined); }
+    const q = readerBookQuery(data);
+    try { return (await Fs.openLibraryBook(q, data.context === 'reader-pdf' || q.type === 'pdf' ? page : undefined)) !== false; }
     catch (e) {
-      PV.error(e && e.code === 'error.unsupported'
-        ? PV.t('לספר הזה אין קובץ מקומי (ספר טקסט מהמאגר) — אפשר לחלץ ממנו טקסט בכפתור "חלץ טקסט"')
-        : PV.t('לא ניתן לפתוח את קובץ הספר: {e}', { e: PV.errMsg(e) }));
+      const code = String((e && e.code) || '');
+      const online = q.bookSource === 'external' || q.type === 'external';
+      let msg;
+      if (online && /not_found|unsupported/.test(code)) msg = PV.t('הספר "{n}" נפתח מספרייה מקוונת, ואין לאוצריא קובץ PDF שלו במחשב שאפשר להעביר לתוסף. אם שמרתם את הקובץ במחשב — פתחו אותו ב״פתיחת קובץ״.', { n: q.name || '' });
+      else if (/unsupported/.test(code)) msg = PV.t('לספר הזה אין קובץ מקומי (ספר טקסט מהמאגר) — אפשר לחלץ ממנו טקסט בכפתור "חלץ טקסט"');
+      else if (/not_found/.test(code)) msg = PV.t('אוצריא לא מצאה את קובץ ה-PDF של "{n}" (אולי הקובץ הוזז או נמחק, או שהספרייה עוד מתעדכנת). אפשר לפתוח את הקובץ ישירות ב״פתיחת קובץ״.', { n: q.name || '' });
+      else msg = PV.t('לא ניתן לפתוח את קובץ הספר: {e}', { e: PV.errMsg(e) });
+      if (/not_found/.test(code) || (online && /unsupported/.test(code))) showSnackAction(msg, PV.t('פתיחת קובץ'), () => Fs.pick());   // הצעה לפתוח את הקובץ ידנית
+      else PV.error(msg);
+      return false;
     }
   }
 
@@ -744,7 +811,7 @@
     }
     // ספר PDF: פותחים את הקובץ בעמוד הנוכחי ומחלצים ממנו
     if (data.context === 'reader-pdf' || data.currentType === 'pdf') {
-      await openBookFromReader(data);
+      if (!(await openBookFromReader(data))) return;   // 6.4.2: הספר לא נפתח — לא מחלצים מהמסמך שהיה פתוח קודם
       if (V.isPaged()) await O.extractPage(V.page);
       return;
     }
@@ -771,7 +838,7 @@
       } else if (p.url || p.dataUrl) {
         await Fs.openUrl(p.url || p.dataUrl, p.name || 'file.pdf', { page: p.page, source: null });
       } else if (p.bookUid || p.bookId || p.id != null) {
-        await Fs.openLibraryBook({ bookUid: p.bookUid, id: p.id, bookId: p.bookId, type: p.type || 'pdf', name: p.name }, p.page);
+        await Fs.openLibraryBook({ bookUid: p.bookUid, id: p.id, bookId: p.bookId, type: p.type || 'pdf', bookSource: p.source, name: p.name }, p.page);
       }
     } catch (e) { PV.error(PV.t('לא ניתן לפתוח את הקובץ שנשלח: {e}', { e: PV.errMsg(e) })); }
   }
@@ -781,11 +848,11 @@
     const st = await PV.tryCall('reader.getCurrentState', {});
     if (!st) return;
     let target = null;
-    if (st.currentType === 'pdf') target = { currentBookUid: st.currentBookUid, currentId: st.currentId, currentBookId: st.currentBookId, currentIndex: st.currentIndex, currentBook: st.currentBook, currentType: 'pdf' };
+    if (st.currentType === 'pdf') target = { bookUid: st.bookUid || st.currentBookUid, currentId: st.currentId, currentBookId: st.currentBookId, currentSource: st.currentSource, currentIndex: st.currentIndex, currentBook: st.currentBook, currentType: 'pdf' };
     else {
       const tabs = (st.openTabs || []).filter((t) => t.type === 'pdf' && !t.isSelf);
       const t = tabs[tabs.length - 1];
-      if (t) target = { currentBookUid: t.bookUid, currentId: t.id, currentBookId: t.bookId, currentIndex: t.index, currentBook: t.book, currentType: 'pdf' };
+      if (t) target = { bookUid: t.bookUid, currentId: t.id, currentBookId: t.bookId, currentSource: t.source, currentIndex: t.index, currentBook: t.book, currentType: 'pdf' };
     }
     if (!target) { PV.toast(PV.t('אין ספר PDF פתוח בקורא')); return; }
     focusSelf();

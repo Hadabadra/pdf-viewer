@@ -485,6 +485,21 @@ kbd {
 }
 .text-output:empty::before { content: attr(data-empty); color: var(--color-on-surface-variant); font-family: var(--font-ui); font-size: 0.75em; }
 .text-output[contenteditable="true"] { background: var(--color-surface-container-lowest); }
+/* 6.4.2 (#130): חיפוש והחלפה בחלונית הטקסט */
+.text-find { display: flex; flex-direction: column; gap: 0.3em; padding: 0.4em 0.5em; border-bottom: 1px solid var(--color-outline-variant); flex-shrink: 0; }
+.text-find[hidden] { display: none; }
+.tf-row { display: flex; align-items: center; gap: 0.25em; }
+.tf-input {
+  flex: 1; min-width: 0; padding: 0.35em 0.6em;
+  border: 1.5px solid var(--color-outline); border-radius: var(--radius-sm);
+  background: var(--color-surface); color: var(--color-on-surface);
+  font-family: var(--font-ui); font-size: 0.9em; outline: none;
+}
+.tf-input:focus { border-color: var(--color-primary); }
+.tf-count { font-size: 0.78em; font-weight: 600; color: var(--color-on-surface-variant); min-width: 3.5em; text-align: center; white-space: nowrap; }
+.tf-row .btn.compact { flex-shrink: 0; }
+::highlight(pv-tf) { background-color: color-mix(in srgb, var(--color-tertiary) 30%, transparent); }
+::highlight(pv-tf-cur) { background-color: color-mix(in srgb, var(--color-primary) 45%, transparent); color: var(--color-on-surface); }
 .panel-footer { padding: 0.35em 0.8em; font-size: 0.78em; color: var(--color-on-surface-variant); border-top: 1px solid var(--color-outline-variant); flex-shrink: 0; display: flex; gap: 0.8em; }
 
 @media (max-width: 900px) {
@@ -542,7 +557,7 @@ kbd {
 }
 .overlay-scrim.open { opacity: 1; pointer-events: auto; }
 .overlay-panel {
-  position: fixed; top: 10px; bottom: 12px; inset-inline-end: 10px; width: min(26em, calc(100vw - 20px));
+  position: fixed; top: 10px; bottom: 12px; inset-inline-end: 10px; width: min(var(--overlay-w, 26em), calc(100vw - 20px));
   background: color-mix(in srgb, var(--color-secondary) 10%, var(--color-surface));
   border-radius: var(--radius-xl); box-shadow: var(--shadow-3); z-index: 101;
   display: flex; flex-direction: column; overflow: hidden;
@@ -834,6 +849,18 @@ body.toolbar-hidden .tb-toggle svg { transform: rotate(180deg); }
 .color-picker-field input:focus { outline: none; border-color: var(--color-primary); }
 /* 6.1.0: כפתורי מודל כתב היד בשורת ההגדרות */
 .row-actions { display: flex; gap: 0.5em; flex-wrap: wrap; }
+/* 6.4.2 (#128): שורה עם הסבר ארוך וכפתורים — ההסבר ברוחב מלא, והכפתורים מתחתיו */
+.setting-row.stacked { flex-direction: column; align-items: stretch; gap: 0.5em; }
+.setting-row.stacked .row-actions { justify-content: flex-start; }
+.mk-url { display: block; margin-top: 0.3em; word-break: break-all; font-size: 0.85em; }
+/* 6.4.2 (#128): שינוי רוחב חלון ההגדרות בגרירה של הקצה הפנימי */
+.overlay-resize {
+  position: absolute; inset-block: 0; inset-inline-start: 0; width: 0.5em; z-index: 2;
+  cursor: ew-resize; touch-action: none; border-radius: var(--radius-xl);
+}
+.overlay-resize:hover, .overlay-resize:focus-visible, .overlay-resize.dragging {
+  background: color-mix(in srgb, var(--color-primary) 25%, transparent); outline: none;
+}
 
 /* 6.3.0 (#99): חילוץ וזיהוי בשני כפתורים נפרדים בסרגל — הבורר בתוך התפריט מיותר */
 #ocr-mode { display: none; }

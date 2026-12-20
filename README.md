@@ -17,7 +17,7 @@
 cd docs/tests && npm ci && npm test
 ```
 
-`npm test` מריץ את בדיקות העשן (`smoke.js`), בדיקת המניפסט ובדיקות הרגרסיה לביצועים מ-#98 (`perf-batch1.js`, `perf-batch2.js`). גרסת jsdom נעולה ב-`package-lock.json`.
+`npm test` מריץ את בדיקות העשן (`smoke.js`), בדיקת המניפסט, בדיקות הרגרסיה לביצועים מ-#98 (`perf-batch1.js` עד `perf-batch4.js`) ובדיקות הרגרסיה של 6.4.2 (`fixes-642.js`). גרסת jsdom נעולה ב-`package-lock.json`.
 
 ## פיתוח ואריזה
 

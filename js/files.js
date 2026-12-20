@@ -134,7 +134,7 @@
     const m = Object.assign({}, meta, { source: src });
     let d = null;
     if (src.type === 'token') d = await PV.call('fs.resolveFileUrl', { token: src.token });
-    else if (src.type === 'book') d = await PV.call('library.openBookFile', src.bookUid ? { bookUid: src.bookUid } : src.id != null ? { id: src.id, type: src.bookType || 'pdf' } : { bookId: src.bookId, type: src.bookType || 'pdf' });
+    else if (src.type === 'book') d = await Fs.openBookFile({ bookUid: src.bookUid, id: src.id, bookId: src.bookId, type: src.bookType || 'pdf', bookSource: src.bookSource });
     else if (src.type === 'folder') d = await PV.call('fs.openFolderFile', { folderToken: src.folderToken, path: src.path });
     if (!d || !d.url) return false;
     return Fs.openUrl(d.url, d.name || m.name || PV.t('ספר'), m);
@@ -336,7 +336,7 @@
         const d = await PV.call('fs.resolveFileUrl', { token: r.token });
         await Fs.openUrl(d.url, d.name || r.name, { source: { type: 'token', token: r.token }, page });
       } else if (r.type === 'book') {
-        await Fs.openLibraryBook({ bookUid: r.bookUid, id: r.id, bookId: r.bookId, type: r.bookType || 'pdf', name: r.name }, page);
+        await Fs.openLibraryBook({ bookUid: r.bookUid, id: r.id, bookId: r.bookId, type: r.bookType || 'pdf', bookSource: r.bookSource, name: r.name }, page);
       } else if (r.type === 'folder') {
         await Fs.openFolderFile(r.folderToken, r.path, r.name, page);
       }
@@ -353,15 +353,41 @@
   $('btn-clear-recents').addEventListener('click', (e) => { e.stopPropagation(); recents = []; PV.store.set('recents', recents); Fs.renderRecents(); });
 
   // ── ספרי PDF מהספרייה של אוצריא ───────────────────────────────────────
-  /** q: { bookUid?, id?, bookId?, type?, name? } */
+  /** 6.4.2 (#127): סדר הניסיונות לזיהוי קובץ הספר באוצריא. bookUid מכריע לבדו; אחריו id, ואחריו שם הספר —
+   *  כל אחד קודם עם המקור (library/user/attached/external) ואחר כך בלעדיו. כך ספר שאחד המזהים שלו לא מוכר
+   *  (למשל PDF שנפתח בקורא בלי id, או ששם הלשונית שונה מהשם בקטלוג) עדיין נמצא. */
+  Fs.bookFileQueries = function (q) {
+    const out = [], seen = new Set();
+    const add = (o) => { const k = JSON.stringify(o); if (!seen.has(k)) { seen.add(k); out.push(o); } };
+    const type = q.type || 'pdf', source = q.bookSource || null;
+    if (q.bookUid) add({ bookUid: q.bookUid });
+    if (q.id != null) { if (source) add({ id: q.id, type, source }); add({ id: q.id, type }); }
+    if (q.bookId) { if (source) add({ bookId: q.bookId, type, source }); add({ bookId: q.bookId, type }); }
+    return out;
+  };
+  /** library.openBookFile לפי הניסיונות שלמעלה. „לא נמצא״ / פרמטרים שנדחו — עוברים לניסיון הבא; כל שגיאה אחרת (למשל ספר טקסט) נזרקת מיד. */
+  Fs.openBookFile = async function (q) {
+    const qs = Fs.bookFileQueries(q);
+    let last = null;
+    for (const query of qs) {
+      try {
+        const d = await PV.call('library.openBookFile', query);
+        if (d && d.url) return d;
+      } catch (e) {
+        if (!e || !/not_found|invalid_params|validation/.test(String(e.code || ''))) throw e;
+        last = e;
+      }
+    }
+    if (last) throw last;
+    const e = new Error(PV.t('לספר אין קובץ')); e.code = 'error.not_found'; throw e;
+  };
+  /** q: { bookUid?, id?, bookId?, type?, bookSource?, name? } */
   Fs.openLibraryBook = async function (q, page) {
-    const query = q.bookUid ? { bookUid: q.bookUid } : q.id != null ? { id: q.id, type: q.type || 'pdf' } : { bookId: q.bookId, type: q.type || 'pdf' };
-    const d = await PV.call('library.openBookFile', query);
-    if (!d || !d.url) throw new Error(PV.t('לספר אין קובץ'));
+    const d = await Fs.openBookFile(q);
     const name = d.name || ((q.name || PV.t('ספר')) + '.pdf');
     return Fs.openUrl(d.url, name, {
       page,
-      source: { type: 'book', bookUid: q.bookUid || null, id: q.id != null ? q.id : null, bookId: q.bookId || null, bookType: q.type || 'pdf' },
+      source: { type: 'book', bookUid: q.bookUid || null, id: q.id != null ? q.id : null, bookId: q.bookId || null, bookType: q.type || 'pdf', bookSource: q.bookSource || null },
     });
   };
 
@@ -375,7 +401,7 @@
       const sub = t.index ? PV.t('עמוד {n}', { n: t.index }) : '';
       ul.appendChild(makeItem('book_open', t.book || t.bookId, sub, () => {
         PV.closePopovers();
-        Fs.openLibraryBook({ id: t.id, bookId: t.bookId, type: 'pdf', name: t.book }, t.index || 1)
+        Fs.openLibraryBook({ bookUid: t.bookUid, id: t.id, bookId: t.bookId, type: 'pdf', bookSource: t.source, name: t.book }, t.index || 1)
           .catch((e) => PV.error(PV.t('לא ניתן לפתוח את הספר: {e}', { e: PV.errMsg(e) })));
       }));
     });
