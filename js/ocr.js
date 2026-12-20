@@ -729,6 +729,9 @@
   };
 
   /** מסמך שלם או טווח עמודים (opts.pages = [מספרי עמודים]): OCR, או רק הטקסט המוטבע. opts.engine = 'snip' | 'tesseract'. */
+  O.SHOW_EVERY_MS = 800;   // #98 T27: מרווח מינימלי בין עדכוני הביניים של חלונית הטקסט בריצה על מסמך שלם
+  /** החלונית מציגה עכשיו את המסמך הזה ובמצב עריכה — עדכון ביניים היה דורס את מה שהמשתמש מקליד */
+  const editingThis = (doc) => doc === V.doc && outEl.getAttribute('contenteditable') === 'true';
   O.processAll = async function (useOcr, opts) {
     if (!needPaged()) return;
     if (!(await O.requestStart())) return;
@@ -769,6 +772,7 @@
     PV.progress.show(PV.t('מכין…'), cancel);
     if (useOcr) PV.tryCall('ui.setUnsavedChanges', { hasChanges: true, message: PV.t('זיהוי הטקסט במסמך עדיין רץ') });
     const parts = [];
+    let acc = '', lastShow = 0;   // #98 T27: הטקסט המצטבר נבנה פעם אחת, בלי join של כל העמודים בכל עדכון
     const t0 = Date.now();
     const st0 = PV.bridge.stats ? { ...PV.bridge.stats } : null;
     O.lastRun = null;
@@ -803,10 +807,15 @@
           } finally { canvas.width = 0; canvas.height = 0; }
         }
         parts.push('— ' + PV.t('עמוד {n}', { n }) + ' —\n' + (text || PV.t('(אין טקסט)')));
-        if ((i + 1) % 3 === 0 || i + 1 === total) O.show(parts.join('\n\n'), { title, sub: label + ' · ' + (i + 1) + '/' + total, source: useOcr ? 'ocr' : 'embedded', quiet: true, doc: docAtStart });
+        acc += (acc ? '\n\n' : '') + parts[parts.length - 1];
+        // #98 T27: עדכון ביניים לכל היותר פעם ב-SHOW_EVERY_MS (ולא כל שלושה עמודים), ולא בזמן שהמשתמש עורך את החלונית
+        if (i + 1 < total && Date.now() - lastShow >= O.SHOW_EVERY_MS && !editingThis(docAtStart)) {
+          lastShow = Date.now();
+          O.show(acc, { title, sub: label + ' · ' + (i + 1) + '/' + total, source: useOcr ? 'ocr' : 'embedded', quiet: true, doc: docAtStart });
+        }
       }
       const secPerPage = parts.length ? (Date.now() - t0) / 1000 / parts.length : null;
-      O.show(parts.join('\n\n'), { title, sub: label + (useOcr && O.lastRun ? ' · ' + runLabel(secPerPage) + ' / ' + PV.t('עמוד') : ''), source: useOcr ? 'ocr' : 'embedded', doc: docAtStart });
+      O.show(acc, { title, sub: label + (useOcr && O.lastRun ? ' · ' + runLabel(secPerPage) + ' / ' + PV.t('עמוד') : ''), source: useOcr ? 'ocr' : 'embedded', doc: docAtStart });
       if (cancelled) PV.toast(PV.t('הופסק אחרי {n} עמודים', { n: parts.length }) + (inBackground() ? ' · «' + label + '»' : ''));
       else {
         PV.toast(PV.t('הושלם: {n} עמודים', { n: parts.length }) + (inBackground() ? ' · «' + label + '»' : '') + (useOcr ? (O.lastRun ? ' · ' + runLabel(secPerPage) : '') : ' · ' + PV.t('טקסט מוטבע')));
@@ -978,7 +987,8 @@
     updateFooter();
   };
   function updateFooter() {
-    const t = O.getText();
+    // #98 T27: נספר מהטקסט עצמו ולא מ-innerText, שמחייב חישוב פריסה של כל החלונית בכל עדכון
+    const t = view(rawText).replace(/\u00a0/g, ' ').trim();
     const words = t ? t.split(/\s+/).filter(Boolean).length : 0;
     $('text-footer').textContent = t ? PV.t('{w} מילים · {c} תווים', { w: words, c: t.length }) + (O.lastSource === 'ocr' ? ' · OCR' : '') : '';
   }

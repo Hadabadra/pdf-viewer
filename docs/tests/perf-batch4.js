@@ -1,5 +1,6 @@
 /*
- * בדיקות רגרסיה ל-#98 ב-6.4.2: T23 (Tesseract מחזיר רק את הפלט שבשימוש) ו-T22 (רשימת המודלים שנוספו בלי לקרוא את המודלים עצמם).
+ * בדיקות רגרסיה ל-#98 ב-6.4.2: T23 (Tesseract מחזיר רק את הפלט שבשימוש), T22 (רשימת המודלים שנוספו בלי לקרוא את המודלים עצמם)
+ * ו-T27 (עדכוני חלונית הטקסט בריצה על מסמך שלם מוגבלים בזמן ולא דורסים עריכה).
  * הרצה:  cd docs/tests && npm ci && node perf-batch4.js
  * jsdom + אוצריא מדומה + IndexedDB מדומה + Tesseract מדומה. לא נארז לתוסף.
  */
@@ -84,9 +85,15 @@ async function boot(idb) {
       if (!('innerText' in w.HTMLElement.prototype)) Object.defineProperty(w.HTMLElement.prototype, 'innerText', { get() { return this.textContent; }, set(v) { this.textContent = v; } });
       w.IntersectionObserver = w.IntersectionObserver || class { observe() {} unobserve() {} disconnect() {} };
       w.ResizeObserver = w.ResizeObserver || class { observe() {} unobserve() {} disconnect() {} };
+      w.fetch = async () => ({ ok: true, status: 200, headers: { get: () => '8' }, blob: async () => ({ size: 8, type: 'application/pdf', arrayBuffer: async () => new ArrayBuffer(8), text: async () => '' }) });
     }
   });
   await wait(800);
+  // pdf.js מדומה: 40 עמודים, לכל עמוד שורת טקסט מוטבע אחת
+  const w0 = dom.window, real = w0.pdfjsLib;
+  const page = (n) => ({ rotate: 0, getViewport: ({ scale }) => ({ width: 400 * (scale || 1), height: 500 * (scale || 1), scale: scale || 1, convertToViewportPoint: (x, y) => [x, y], transform: [1, 0, 0, 1, 0, 0] }), getTextContent: () => Promise.resolve({ items: [{ str: 'עמוד ' + n, transform: [10, 0, 0, 10, 50, 400], width: 40, height: 10, hasEOL: true, dir: 'rtl' }] }), render: () => ({ promise: Promise.resolve(), cancel() {} }), cleanup() {} });
+  const pdf = () => ({ numPages: 40, getPage: (n) => Promise.resolve(page(n)), getOutline: () => Promise.resolve(null), destroy: () => Promise.resolve() });
+  w0.pdfjsLib = new Proxy(real, { get: (t, k) => (k === 'getDocument' ? () => ({ promise: Promise.resolve(pdf()), destroy: () => Promise.resolve() }) : t[k]) });
   if (handlers['plugin.boot']) await handlers['plugin.boot']({ theme: { mode: 'light', colorScheme: {} } });
   await wait(300);
   return { w: dom.window, d: dom.window.document, store, jsErrors };
@@ -150,6 +157,26 @@ async function boot(idb) {
     assert.strictEqual(created[created.length - 1], 'my_heb');
     assert.strictEqual(idb.stats.getAll, 0);
     assert.strictEqual(idb.stats.get, 1, 'get: ' + idb.stats.get);
+  });
+  // T27: טקסט מוטבע של 40 עמודים — עדכוני הביניים מוגבלים בזמן, והתוצאה הסופית מלאה
+  await w.PV.files.openUrl('blob:doc', 'ארבעים.pdf', { source: null });
+  await wait(300);
+  const shows = [];
+  const realShow = O.show;
+  O.show = function (text, opts) { shows.push({ len: String(text || '').length, quiet: !!(opts && opts.quiet) }); return realShow.apply(this, arguments); };
+  O.SHOW_EVERY_MS = 60 * 1000;   // ריצה מהירה: בלי עדכוני ביניים מעבר לראשון
+  await O.processAll(false);
+  O.show = realShow;
+  await check('T27: ריצה על מסמך שלם לא בונה ומציגה מחדש את כל הטקסט כל שלושה עמודים', () => {
+    assert(w.PV.viewer.doc && w.PV.viewer.count === 40, 'המסמך לא נפתח');
+    const mid = shows.filter((x) => x.quiet).length;
+    assert(mid <= 1, 'עדכוני ביניים: ' + mid + ' (קודם: 13)');
+    const final = shows[shows.length - 1];
+    assert(!final.quiet);
+    assert(/עמוד 40/.test(O.getRawText()) && /עמוד 1\b/.test(O.getRawText()), 'הטקסט הסופי חסר');
+  });
+  await check('T27: מונה המילים בתחתית החלונית מחושב מהטקסט', () => {
+    assert(/מילים/.test(d.getElementById('text-footer').textContent));
   });
   await check('אין שגיאות JS לא צפויות', () => assert.deepStrictEqual(jsErrors, []));
 
