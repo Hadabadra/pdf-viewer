@@ -610,7 +610,7 @@
     chip(PV.t('עברית — מהיר (מובנה)'));
     chip(PV.t('רש"י — מדויק (מובנה)'));
     chip(PV.t('רש"י — מהיר (מובנה)'));
-    const langs = await O.getLanguages();
+    const langs = (await O.getLanguageCodes()).map((code) => ({ code }));   // 6.4.2 (#98 T22): רק השמות, בלי לקרוא את המודלים
     langs.forEach((l) => chip(l.code, async () => {
       await O.removeLanguage(l.code); await O.resetWorker();
       // מודל שהוסר ולא יכול להישאר נבחר
