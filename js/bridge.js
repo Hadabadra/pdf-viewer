@@ -287,14 +287,14 @@
     name = name || String(path).split(/[\\/]/).pop();
     try { if (PV.files.openByPath && await PV.files.openByPath(path, name)) return true; } catch (e) { /* ממשיכים לגשר */ }
     let cancelled = false, blob = null;
-    PV.progress.show(PV.t('טוען…'), () => { cancelled = true; });
+    const prog = PV.progress.show(PV.t('טוען…'), () => { cancelled = true; });
     try {
       blob = await B.readBlob(path, {
         cancelled: () => cancelled,
-        onProgress: (f, a, t) => PV.progress.update(PV.t('טוען… {a} מתוך {t}', { a: PV.formatSize(a), t: PV.formatSize(t) }), f),
+        onProgress: (f, a, t) => prog.update(PV.t('טוען… {a} מתוך {t}', { a: PV.formatSize(a), t: PV.formatSize(t) }), f),
       });
     } catch (e) { if (!cancelled) PV.error(PV.errMsg(e)); }
-    PV.progress.hide();
+    prog.hide();
     if (!blob) return false;
     await PV.files.openBlob(blob, name, { source: null });
     if (PV.viewer && PV.viewer.doc) PV.viewer.doc.diskPath = path;

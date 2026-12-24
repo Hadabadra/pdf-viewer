@@ -328,16 +328,16 @@
     const eng = await S.resolveEngine(S.opts.engine);
     const cancel = { v: false };
     S.cancelFn = () => { cancel.v = true; };
-    PV.progress.show(PV.t('מכין…'), () => { cancel.v = true; });
+    const prog = PV.progress.show(PV.t('מכין…'), () => { cancel.v = true; });
     PV.tryCall('ui.setUnsavedChanges', { hasChanges: true, message: PV.t('זיהוי הטקסט במסמך עדיין רץ') });
     try {
-      const o = baseOptions(eng, cancel, (i, n, p) => PV.progress.update(PV.t('עמוד {n} ({i}/{t})…', { n: i, i, t: n }), (i - 1 + p) / n));
+      const o = baseOptions(eng, cancel, (i, n, p) => prog.update(PV.t('עמוד {n} ({i}/{t})…', { n: i, i, t: n }), (i - 1 + p) / n));
       const srcBlob = await PV.files.docBlob(V.doc);
       if (!srcBlob) { PV.toast(PV.t('לא ניתן לקרוא את הקובץ המקורי')); return; }
       const r = await S.processBlob(srcBlob, name, o);
       if (r.stats.cancelled) { PV.toast(PV.t('הופסק')); return; }
       if (!r.bytes) { PV.toast(PV.t('לא נוספה שכבת טקסט (כל העמודים דולגו או ריקים)') + (r.stats.skippedDigital ? ' · ' + PV.t('כדי להחליף גם טקסט דיגיטלי קיים — כבו את "דילוג על טקסט דיגיטלי"') : ''), { long: true }); return; }
-      PV.progress.update(PV.t('שומר…'), 1);
+      prog.update(PV.t('שומר…'), 1);
       const where = await writeTarget(r.bytes, stemOf(name), target);
       if (!where) { PV.toast(PV.t('השמירה בוטלה')); return; }
       O.show([summaryLine(name, r, where)].concat(eng.warn).join('\n'), { title: PV.t('PDF עם שכבת טקסט'), sub: name, source: 'ocr' });
@@ -345,7 +345,7 @@
     } catch (e) {
       PV.error(PV.t('שגיאה: {e}', { e: PV.errMsg(e) }));
     } finally {
-      PV.progress.hide();
+      prog.hide();
       PV.tryCall('ui.setUnsavedChanges', { hasChanges: false });
     }
   }
@@ -377,7 +377,7 @@
     const eng = await S.resolveEngine(S.opts.engine);
     const cancel = { v: false };
     S.cancelFn = () => { cancel.v = true; };
-    PV.progress.show(PV.t('סורק את התיקייה…'), () => { cancel.v = true; });
+    const prog = PV.progress.show(PV.t('סורק את התיקייה…'), () => { cancel.v = true; });
     PV.tryCall('ui.setUnsavedChanges', { hasChanges: true, message: PV.t('זיהוי הטקסט בתיקייה עדיין רץ') });
     const lines = [], t0 = Date.now();
     let ok = 0, failed = 0;
@@ -394,13 +394,13 @@
         if (cancel.v) break;
         const en = todo[k];
         const label = PV.t('קובץ {i}/{t}: {n}', { i: k + 1, t: todo.length, n: en.name });
-        PV.progress.update(label, k / todo.length);
+        prog.update(label, k / todo.length);
         try {
           const d = await PV.call('fs.openFolderFile', { folderToken: f.folderToken, path: en.path });
           const resp = await fetch(d.url);
           if (!resp.ok) throw new Error('HTTP ' + resp.status);
           const blob = await resp.blob();
-          const o = baseOptions(eng, cancel, (i, n, p) => PV.progress.update(label + ' · ' + PV.t('עמוד {n}', { n: i }) + '/' + n, (k + (i - 1 + p) / n) / todo.length));
+          const o = baseOptions(eng, cancel, (i, n, p) => prog.update(label + ' · ' + PV.t('עמוד {n}', { n: i }) + '/' + n, (k + (i - 1 + p) / n) / todo.length));
           const r = await S.processBlob(blob, en.name, o);
           if (r.stats.cancelled) break;
           if (!r.bytes) { lines.push('– ' + en.name + ': ' + PV.t('דולג (אין עמודים לעיבוד)')); continue; }
@@ -422,7 +422,7 @@
     } catch (e) {
       PV.error(PV.t('שגיאה: {e}', { e: PV.errMsg(e) }));
     } finally {
-      PV.progress.hide();
+      prog.hide();
       PV.tryCall('ui.setUnsavedChanges', { hasChanges: false });
     }
   }
@@ -430,14 +430,14 @@
   S.start = async function () {
     if (!(await O.requestStart())) return;
     S.busy = true;
-    PV.progress.show(PV.t('מכין…'));   // משוב מיידי: בדיקת הגשר ובחירת מיקום השמירה יכולות לקחת כמה שניות
+    const startProg = PV.progress.show(PV.t('מכין…'));   // משוב מיידי: בדיקת הגשר ובחירת מיקום השמירה יכולות לקחת כמה שניות
     try {
       try { await S.save(); } catch (e) { /* שמירת ההגדרות לא חוסמת את הריצה */ }
       if (S.opts.src === 'folder') await runFolder(); else await runCurrent();
     } catch (e) {
       PV.error(PV.t('שגיאה: {e}', { e: PV.errMsg(e) }));
     } finally {
-      PV.progress.hide();
+      startProg.hide();
       S.cancelFn = null;
       S.busy = false;
     }

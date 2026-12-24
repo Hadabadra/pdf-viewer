@@ -211,27 +211,57 @@
   };
 
   // ── התקדמות ───────────────────────────────────────────────────────────
-  let progressCancel = null;
+  // #133: לכל עבודה רשומה משלה במחסנית, והתיבה מציגה את הרשומה העליונה. סיום טעינת קובץ
+  // (show/hide משלו) לא מסתיר את תיבת ה-OCR שרצה מתחתיו — היא חוזרת עם הטקסט, האחוז
+  // וכפתור הביטול שלה. show() מחזיר ידית לעבודה הזאת (update/hide/cancel משלה); update
+  // ו-hide בלי ארגומנט פועלים על העבודה העליונה, כדי שכל הקוראים הקיימים ימשיכו לעבוד.
+  const progressJobs = [];
+  const topProgress = () => progressJobs[progressJobs.length - 1] || null;
+  const paintProgress = () => {
+    const job = topProgress();
+    const box = $('progress');
+    if (!job) { box.hidden = true; return; }
+    $('progress-text').textContent = job.text || '';
+    const bar = $('progress-bar');
+    if (typeof job.fraction === 'number') {
+      bar.classList.remove('indeterminate');
+      bar.firstElementChild.style.width = Math.round(Math.max(0, Math.min(1, job.fraction)) * 100) + '%';
+    } else {
+      bar.classList.add('indeterminate');
+      bar.firstElementChild.style.width = '';
+    }
+    $('progress-cancel').hidden = !job.onCancel;
+    box.hidden = false;
+  };
+  const paintJob = (job, text, fraction) => {
+    if (text) job.text = text;
+    if (typeof fraction === 'number') job.fraction = fraction;
+    if (topProgress() === job) paintProgress();
+  };
+  const removeJob = (job) => {
+    const i = progressJobs.indexOf(job);
+    if (i === -1) return;
+    progressJobs.splice(i, 1);
+    paintProgress();
+  };
   PV.progress = {
     show(text, onCancel) {
-      $('progress-text').textContent = text;
-      $('progress-bar').classList.add('indeterminate');
-      $('progress-bar').firstElementChild.style.width = '';
-      progressCancel = onCancel || null;
-      $('progress-cancel').hidden = !onCancel;
-      $('progress').hidden = false;
+      const job = { text: text || '', fraction: null, onCancel: onCancel || null };
+      progressJobs.push(job);
+      paintProgress();
+      return {
+        update(t, f) { paintJob(job, t, f); },
+        hide() { removeJob(job); },
+        cancel() { if (job.onCancel) job.onCancel(); },
+        get visible() { return topProgress() === job; },
+      };
     },
-    update(text, fraction) {
-      if (text) $('progress-text').textContent = text;
-      if (typeof fraction === 'number') {
-        $('progress-bar').classList.remove('indeterminate');
-        $('progress-bar').firstElementChild.style.width = Math.round(Math.max(0, Math.min(1, fraction)) * 100) + '%';
-      }
-    },
-    hide() { $('progress').hidden = true; progressCancel = null; },
+    update(text, fraction) { const job = topProgress(); if (job) paintJob(job, text, fraction); },
+    hide() { const job = topProgress(); if (job) removeJob(job); },
+    get active() { return progressJobs.length > 0; },
   };
   document.addEventListener('DOMContentLoaded', () => {
-    $('progress-cancel').addEventListener('click', () => { if (progressCancel) progressCancel(); });
+    $('progress-cancel').addEventListener('click', () => { const job = topProgress(); if (job && job.onCancel) job.onCancel(); });
   });
 
   // ── עזרים ─────────────────────────────────────────────────────────────

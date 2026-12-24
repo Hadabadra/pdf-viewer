@@ -56,7 +56,7 @@
     if (!kind) { PV.error(PV.t('סוג הקובץ אינו נתמך: {n}', { n: name })); return false; }
     const ctx = PV.tabs ? PV.tabs.begin(Object.assign({}, m, { name })) : null;
     if (ctx && ctx.existing) { await PV.tabs.focusExisting(ctx.existing, m.page); return true; }
-    PV.progress.show(PV.t('פותח את {n}…', { n: name }));
+    const prog = PV.progress.show(PV.t('פותח את {n}…', { n: name }));
     try {
       const open = { name, source: m.source || null, page: m.page, frac: m.frac, rotation: m.rotation, zoom: m.zoom, origin: m.origin };
       if (ctx) Object.assign(open, ctx.openMeta);
@@ -88,7 +88,7 @@
       if (e && e.code === 'tab.stale') return false;
       PV.error(PV.t('לא ניתן לפתוח את הקובץ: {e}', { e: PV.errMsg(e) }));
       return false;
-    } finally { PV.progress.hide(); }
+    } finally { prog.hide(); }
   };
 
   Fs.blobToCanvas = async function (blob) {
@@ -174,11 +174,11 @@
     const m = meta || {};
     const ctx = PV.tabs ? PV.tabs.begin(Object.assign({}, m, { name })) : null;
     if (ctx && ctx.existing) { await PV.tabs.focusExisting(ctx.existing, m.page); return true; }
-    PV.progress.show(PV.t('פותח את {n}…', { n: name }));
+    const prog = PV.progress.show(PV.t('פותח את {n}…', { n: name }));
     try {
       const open = { name, source: m.source || null, page: m.page, frac: m.frac, rotation: m.rotation, zoom: m.zoom, origin: m.origin };
       if (ctx) Object.assign(open, ctx.openMeta);
-      await V.open('pdf', { url, onProgress: (p) => { if (p && p.total) PV.progress.update(PV.t('טוען… {a} מתוך {t}', { a: PV.formatSize(p.loaded), t: PV.formatSize(p.total) }), Math.min(1, p.loaded / p.total)); } }, open);
+      await V.open('pdf', { url, onProgress: (p) => { if (p && p.total) prog.update(PV.t('טוען… {a} מתוך {t}', { a: PV.formatSize(p.loaded), t: PV.formatSize(p.total) }), Math.min(1, p.loaded / p.total)); } }, open);
       if (V.doc) V.doc.blobUrl = url;   // לשמירת PDF עם שכבת טקסט — הקובץ נטען רק אז (Fs.docBlob)
       if (ctx) PV.tabs.commit(ctx, V.doc);
       if (m.source && !m.noRecent) Fs.addRecent(Object.assign({ name, size, kind: 'pdf' }, m.source));
@@ -187,7 +187,7 @@
       if (ctx) PV.tabs.rollback(ctx);
       if (e && e.code === 'tab.stale') return false;
       return null;   // נכשל — חוזרים להורדה מלאה
-    } finally { PV.progress.hide(); }
+    } finally { prog.hide(); }
   };
   /** ה-Blob של המסמך הפתוח (נטען לפי דרישה אם המסמך נפתח בטעינה הדרגתית). */
   Fs.docBlob = async function (doc) {
