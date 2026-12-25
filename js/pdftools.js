@@ -105,7 +105,7 @@
     if (!eng || !(eng.ops || []).includes(op)) throw new Error(T('לא נמצאה במחשב תוכנה שיודעת לבצע את הפעולה — למשל PDF24, Ghostscript, qpdf, PDFtk, MuPDF או LibreOffice'));
     let cancelled = false;
     const prog = PV.progress.show(label + '…', () => { cancelled = true; });
-    const { id } = await B.call('/pdf/op/begin', {}, 15000);
+    const { id } = await B.call('/pdf/op/begin', {}, 15000).catch((e) => { prog.hide(); throw e; });
     try {
       const CH = 1024 * 1024;
       for (let off = 0; off < bytes.length; off += CH) {
