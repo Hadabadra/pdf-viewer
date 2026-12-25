@@ -429,12 +429,12 @@
     const total = Math.min(V.count, 400);
     let cancelled = false;
     clearPrintRoot();
-    PV.progress.show(PV.t('מכין להדפסה…'), () => { cancelled = true; });
+    const prog = PV.progress.show(PV.t('מכין להדפסה…'), () => { cancelled = true; });
     const root = $('print-root');
     root.className = 'print-root pages-print';
     try {
       for (let n = 1; n <= total && !cancelled; n++) {
-        PV.progress.update(PV.t('מכין עמוד {n} מתוך {t}…', { n, t: total }), n / total);
+        prog.update(PV.t('מכין עמוד {n} מתוך {t}…', { n, t: total }), n / total);
         const c = await V.renderOffscreen(n, 1.6, { doc, rotation });
         const src = await canvasToSrc(c);
         c.width = 0; c.height = 0;
@@ -447,7 +447,7 @@
       clearPrintRoot();
       PV.error(PV.errMsg(e));
       return;
-    } finally { PV.progress.hide(); }
+    } finally { prog.hide(); }
     if (cancelled) { clearPrintRoot(); return; }
     if (V.count > total) PV.toast(PV.t('הוכנו {n} העמודים הראשונים', { n: total }));
     // הדפסה דורשת לחיצה טרייה של המשתמש — לכן כפתור אישור. בלי לחיצה (הבועה נעלמה) התמונות משתחררות

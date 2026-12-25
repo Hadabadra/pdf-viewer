@@ -104,8 +104,8 @@
     const eng = await B.call('/pdf/engines', {}, 15000);
     if (!eng || !(eng.ops || []).includes(op)) throw new Error(T('לא נמצאה במחשב תוכנה שיודעת לבצע את הפעולה — למשל PDF24, Ghostscript, qpdf, PDFtk, MuPDF או LibreOffice'));
     let cancelled = false;
-    PV.progress.show(label + '…', () => { cancelled = true; });
-    const { id } = await B.call('/pdf/op/begin', {}, 15000);
+    const prog = PV.progress.show(label + '…', () => { cancelled = true; });
+    const { id } = await B.call('/pdf/op/begin', {}, 15000).catch((e) => { prog.hide(); throw e; });
     try {
       const CH = 1024 * 1024;
       for (let off = 0; off < bytes.length; off += CH) {
@@ -113,19 +113,19 @@
         const part = bytes.subarray(off, off + CH);
         const b64 = await new Promise((res) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(',')[1] || ''); fr.readAsDataURL(new Blob([part])); });
         await B.call('/pdf/op/chunk', { id, data: b64 }, 60000);
-        PV.progress.update(T('מעלה למנוע… {p}%', { p: Math.round((off + part.length) / bytes.length * 100) }), (off + part.length) / bytes.length * 0.3);
+        prog.update(T('מעלה למנוע… {p}%', { p: Math.round((off + part.length) / bytes.length * 100) }), (off + part.length) / bytes.length * 0.3);
       }
-      PV.progress.update(label + '…', 0.4);
+      prog.update(label + '…', 0.4);
       const r = await B.call('/pdf/op/run', { id, op, engine: opt.engine || '', params: params || {} }, 600000);
       const out = new Uint8Array(r.size); let off = 0;
       while (off < r.size) {
         const c = await B.call('/pdf/op/read', { id, offset: off }, 60000);
         const bin = atob(c.data); for (let i = 0; i < bin.length; i++) out[off + i] = bin.charCodeAt(i);
-        off = c.offset; PV.progress.update(T('מקבל את התוצאה…'), 0.7 + 0.3 * off / r.size);
+        off = c.offset; prog.update(T('מקבל את התוצאה…'), 0.7 + 0.3 * off / r.size);
         if (c.done) break;
       }
       return { bytes: out, inSize: r.inSize, engine: r.engine, engineName: r.engineName, kind: r.kind };
-    } finally { PV.progress.hide(); B.call('/pdf/op/end', { id }, 10000).catch(() => {}); }
+    } finally { prog.hide(); B.call('/pdf/op/end', { id }, 10000).catch(() => {}); }
   }
 
   // ── הכלים ────────────────────────────────────────────────────────────
@@ -326,9 +326,10 @@
         const v = {}; for (const k in vals) v[k] = vals[k].type === 'checkbox' ? vals[k].checked : vals[k].value;
         if (engSel) v.__engine = engSel.value;
         go.disabled = true;
-        try { if (!t.engine) PV.progress.show(T(t.name) + '…'); await t.run(v); }
+        const prog = t.engine ? null : PV.progress.show(T(t.name) + '…');
+        try { await t.run(v); }
         catch (e) { PV.error(PV.errMsg(e)); }
-        finally { go.disabled = false; if (!t.engine) PV.progress.hide(); }
+        finally { go.disabled = false; if (prog) prog.hide(); }
       });
       card.appendChild(go); sec.appendChild(card);
     }

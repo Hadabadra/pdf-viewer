@@ -675,14 +675,14 @@
     const job1 = jobBegin(doc, 1);
     job1.n = page;
     O.engineOverride = (opts && opts.engine) || null;
-    PV.progress.show(currentEngine() === 'snip' ? PV.t('מפעיל את כלי החיתוך…') : PV.t('טוען את מנוע ה-OCR…'));
+    const prog = PV.progress.show(currentEngine() === 'snip' ? PV.t('מפעיל את כלי החיתוך…') : PV.t('טוען את מנוע ה-OCR…'));
     let canvas = null;
     try {
       const t0 = Date.now();
       canvas = await V.renderOffscreen(page, Number(PV.settings.ocrQuality) || 2, { doc, rotation });
       const renderMs = Date.now() - t0;
-      PV.progress.update((inBackground() ? '«' + label + '» · ' : '') + PV.t('מזהה טקסט בעמוד {n}…', { n: page }), 0);
-      const text = await O.recognize(canvas, (p) => PV.progress.update(null, p));
+      prog.update((inBackground() ? '«' + label + '» · ' : '') + PV.t('מזהה טקסט בעמוד {n}…', { n: page }), 0);
+      const text = await O.recognize(canvas, (p) => prog.update(null, p));
       if (job1.aborted) return;   // בוטל בדיאלוג — לא מציגים תוצאה
       O.show(text, { title: PV.t('OCR — עמוד {n}', { n: page }), sub: label + ' · ' + runLabel((Date.now() - t0) / 1000, renderMs), source: 'ocr', doc });
       warnFallback();
@@ -692,7 +692,7 @@
       PV.error(PV.t('שגיאה ב-OCR: {e}', { e: PV.errMsg(e) }));
     } finally {
       if (canvas) { canvas.width = 0; canvas.height = 0; }   // #98 T08: משחררים את הקנבס גם בביטול ובשגיאה
-      jobEnd(); O.engineOverride = null; PV.progress.hide();
+      jobEnd(); O.engineOverride = null; prog.hide();
     }
   };
 
@@ -700,17 +700,17 @@
     if (!(await O.requestStart())) return;
     const doc = V.doc, name = docLabel();
     const jobC = jobBegin(doc, 1);
-    PV.progress.show(PV.t('מזהה טקסט…'));
+    const prog = PV.progress.show(PV.t('מזהה טקסט…'));
     try {
       const t0 = Date.now();
-      const text = await O.recognize(canvas, (p) => PV.progress.update(null, p), opts);
+      const text = await O.recognize(canvas, (p) => prog.update(null, p), opts);
       if (jobC.aborted) return;   // בוטל בדיאלוג — לא מציגים תוצאה
       O.show(text, { title: label || PV.t('OCR'), sub: name + ' · ' + runLabel((Date.now() - t0) / 1000), source: 'ocr', doc });
       warnFallback();
       if (!text) PV.toast(PV.t('לא זוהה טקסט'));
     } catch (e) {
       PV.error(PV.t('שגיאה ב-OCR: {e}', { e: PV.errMsg(e) }));
-    } finally { jobEnd(); PV.progress.hide(); }
+    } finally { jobEnd(); prog.hide(); }
   };
 
   /** מסמך שלם או טווח עמודים (opts.pages = [מספרי עמודים]): OCR, או רק הטקסט המוטבע. opts.engine = 'snip' | 'tesseract'. */
@@ -728,8 +728,8 @@
       const ok = await PV.tryCall('ui.showConfirm', {
         title: partial ? PV.t('OCR — טווח עמודים') : PV.t('OCR לכל המסמך'),
         content: slowSnip
-          ? PV.t('במסמך {n} עמודים. זיהוי דרך כלי החיתוך לוקח כמה שניות לכל עמוד, כלי החיתוך ייפתח ויסגר שוב ושוב, ואסור להשתמש במחשב בזמן הריצה. להמשיך? (אפשר לבטל בכל רגע)', { n: total })
-          : PV.t('במסמך {n} עמודים, והזיהוי עשוי לקחת כמה דקות. להמשיך? (אפשר לבטל בכל רגע)', { n: total }),
+          ? PV.t('במסמך {n} עמודים. זיהוי דרך כלי החיתוך לוקח כמה שניות לכל עמוד, כלי החיתוך ייפתח ויסגר שוב ושוב, ואסור להשתמש במחשב בזמן הריצה. להמשיך? (אפשר לבטל בכל רגע) העבודה נעצרת זמנית כשיוצאים מלשונית התוסף וממשיכה כשחוזרים אליה.', { n: total })
+          : PV.t('במסמך {n} עמודים, והזיהוי עשוי לקחת כמה דקות. להמשיך? (אפשר לבטל בכל רגע) העבודה נעצרת זמנית כשיוצאים מלשונית התוסף וממשיכה כשחוזרים אליה.', { n: total }),
       }, { confirmed: true });
       if (ok && ok.confirmed === false) return;
     }
@@ -751,7 +751,7 @@
     }
     job.cancel = cancel;
     const pfx = () => (inBackground() ? '«' + label + '» · ' : '');
-    PV.progress.show(PV.t('מכין…'), cancel);
+    const prog = PV.progress.show(PV.t('מכין…'), cancel);
     if (useOcr) PV.tryCall('ui.setUnsavedChanges', { hasChanges: true, message: PV.t('זיהוי הטקסט במסמך עדיין רץ') });
     const parts = [];
     const t0 = Date.now();
@@ -764,7 +764,7 @@
         const n = list[i];
         if (cancelled) break;
         job.n = n; job.i = i + 1;
-        PV.progress.update(pfx() + PV.t('עמוד {n} ({i}/{t})…', { n, i: i + 1, t: total }), i / total);
+        prog.update(pfx() + PV.t('עמוד {n} ({i}/{t})…', { n, i: i + 1, t: total }), i / total);
         let text = '';
         if (!useOcr && docAtStart.kind === 'pdf') text = await V.getPageText(n, docAtStart); // "OCR" מזהה תמיד במנוע; רק "טקסט מוטבע" מחלץ את הקיים
         if (useOcr) {
@@ -779,7 +779,7 @@
             pre = { n: nx, hold, p: V.renderOffscreen(nx, q, { doc: docAtStart, rotation: rotAtStart, hold }).catch(() => null) };
           }
           try {
-            text = await O.recognize(canvas, (p) => PV.progress.update(null, (i + p) / total));
+            text = await O.recognize(canvas, (p) => prog.update(null, (i + p) / total));
             streak = 0;
           } catch (e) {
             // עמוד שנכשל לא עוצר את כל הריצה; שלושה כשלונות רצופים כן עוצרים
@@ -804,7 +804,7 @@
       dropPrefetch();
       jobEnd();
       O.engineOverride = null;
-      PV.progress.hide();
+      prog.hide();
       PV.tryCall('ui.setUnsavedChanges', { hasChanges: false });
     }
   };
