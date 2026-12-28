@@ -279,6 +279,15 @@
     </section>
     <section data-opanel="settings">
       <div class="card">
+        <h3><i data-icon="settings"></i>שפה</h3>
+        <div class="setting-row"><div class="sr-text"><b>שפת ממשק</b><span>לפי אוצריא: התוסף מתנהג כמו שפת אוצריא. עברית או English: בחירה קבועה, גם כשהשפה של אוצריא שונה.</span></div>
+          <select class="select" id="set-ui-lang">
+            <option value="auto">לפי אוצריא (ברירת מחדל)</option>
+            <option value="he">עברית</option>
+            <option value="en">English</option>
+          </select></div>
+      </div>
+      <div class="card">
         <h3><i data-icon="document_pdf"></i>תצוגה</h3>
         <div class="setting-row"><div class="sr-text"><b>תקריב ברירת מחדל</b><span>במסמך שנפתח בפעם הראשונה</span></div>
           <select class="select" id="set-zoom">
@@ -455,7 +464,11 @@
       </div>
       <div class="card" id="whats-new">
         <h3><i data-icon="add"></i>מה חדש</h3>
-                                                <span class="version-tag" data-t-skip>6.4.2</span>
+                                                        <span class="version-tag" data-t-skip>6.5.0</span>
+        <ul>
+          <li>ממשק באנגלית ובורר שפה (לפי אוצריא / עברית / אנגלית)</li>
+        </ul>
+<span class="version-tag" data-t-skip>6.4.2</span>
         <ul>
           <li><b>תיבת ההתקדמות של ה-OCR לא נעלמת</b> (<a href="#" data-url="https://github.com/Hadabadra/pdf-viewer/issues/133">#133</a>): כשפותחים קובץ אחר בזמן ש-OCR רץ, התיבה חוזרת עם הטקסט, האחוז וכפתור הביטול שלה. בהודעה של OCR ארוך נוסף שהעבודה נעצרת זמנית כשיוצאים מלשונית התוסף, וממשיכה כשחוזרים אליה.</li>
         </ul>
@@ -902,6 +915,7 @@
 <script src="./js/icons.js"></script>
 <script src="./js/lang-en.js"></script>
 <script src="./js/core.js"></script>
+<script src="./js/i18n.js"></script>
 <script src="./js/bridge.js"></script>
 <script src="./js/readorder.js"></script>
 <script src="./js/viewer.js"></script>

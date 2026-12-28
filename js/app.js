@@ -845,8 +845,9 @@
     const p = payload || {};
     if (p.theme) PV.applyTheme(p.theme);
     if (p.permissions) PV.granted = p.permissions;
-    const lang = p.app && p.app.language;
-    if (lang && lang !== 'he') PV.setLanguage(lang);
+    // שפת הממשק: לפי הבחירה בהגדרות ('auto' = לפי אוצריא), בלי טעינה מחדש
+    if (window.PV_I18N) window.PV_I18N.onBoot(p);
+    else { const lang = p.app && p.app.language; if (lang && lang !== 'he') PV.setLanguage(lang); }
     await PV.loadSettings();
     // 5.6.0: "גבוהה מאוד" (סקאלה 4 ב-5.5.4) הוחלפה ב-350 DPI; ערך שנשמר מהגרסה הקודמת עובר אליה
     if (PV.settings.ocrQuality === 4) { PV.settings.ocrQuality = 4.86111; PV.saveSettings(); }
@@ -928,7 +929,11 @@
     const O2 = window.Otzaria;
     O2.on('plugin.boot', boot);
     O2.on('theme.changed', (t) => PV.applyTheme(t));
-    O2.on('settings.changed', (d) => { if (d && d.key === 'key-settings-language') PV.setLanguage(d.newValue); });
+    O2.on('settings.changed', (d) => {
+      if (!d || d.key !== 'key-settings-language') return;
+      if (window.PV_I18N) window.PV_I18N.onAppLanguage(d.newValue);   // בחירה ידנית גוברת על שפת אוצריא
+      else PV.setLanguage(d.newValue);
+    });
     O2.on('plugin.permissions_changed', (d) => { if (d && d.permissions) { PV.granted = d.permissions; checkPermissions(true); } });
     O2.on('reader.toolbar_item_clicked', onToolbar);
     O2.on('reader.context_menu_item_clicked', onContextMenu);
